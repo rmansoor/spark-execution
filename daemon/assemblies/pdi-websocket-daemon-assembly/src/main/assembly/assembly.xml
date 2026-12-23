@@ -1,0 +1,90 @@
+<assembly xmlns="http://maven.apache.org/plugins/maven-assembly-plugin/assembly/1.1.2"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/plugins/maven-assembly-plugin/assembly/1.1.2 http://maven.apache.org/xsd/assembly-1.1.2.xsd">
+
+  <id>pdi-websocket-daemon</id>
+
+  <formats>
+    <format>zip</format>
+  </formats>
+
+  <baseDirectory>spark-execution-daemon</baseDirectory>
+
+  <files>
+    <file>
+      <source>${project.basedir}/src/main/resources/version.xml</source>
+      <outputDirectory>.</outputDirectory>
+      <filtered>true</filtered>
+    </file>
+  </files>
+
+  <fileSets>
+    <fileSet>
+      <directory>${project.build.directory}/dependency/ui</directory>
+      <outputDirectory>static</outputDirectory>
+    </fileSet>
+
+    <!-- Properties Files -->
+    <fileSet>
+      <directory>../../pdi-websocket-daemon/src/main/resources</directory>
+      <outputDirectory>/config</outputDirectory>
+      <includes>
+        <include>application.properties.template</include>
+        <include>spring.xml</include>
+        <include>log4j2-daemon.xml</include>
+        <include>log4j2-spark-app.properties</include>
+      </includes>
+      <filtered>true</filtered>
+    </fileSet>
+
+    <!-- Scripts -->
+    <fileSet>
+      <directory>${project.basedir}/src/main/resources</directory>
+      <outputDirectory>/</outputDirectory>
+      <filtered>true</filtered>
+      <fileMode>0755</fileMode>
+      <includes>
+        <include>*.sh</include>
+      </includes>
+    </fileSet>
+
+    <!-- Extra folder for additional JARs -->
+    <fileSet>
+      <directory>${project.basedir}/src/main/resources/extra</directory>
+      <outputDirectory>extra</outputDirectory>
+      <includes>
+        <include>README-extra-folder.txt</include>
+      </includes>
+    </fileSet>
+
+  </fileSets>
+
+  <dependencySets>
+    <!-- Pull in Main Application Jar -->
+    <dependencySet>
+      <outputFileNameMapping>${artifact.artifactId}-${artifact.baseVersion}.${artifact.extension}
+      </outputFileNameMapping>
+      <includes>
+        <include>com.pentaho.di.engine.spark:pdi-websocket-daemon:jar</include>
+      </includes>
+    </dependencySet>
+    <!-- Pull in Runtime Dependencies -->
+    <dependencySet>
+      <outputDirectory>lib/</outputDirectory>
+      <useTransitiveDependencies>true</useTransitiveDependencies>
+      <excludes>
+        <exclude>com.pentaho.di.engine.spark:pdi-websocket-daemon:jar</exclude>
+        <exclude>com.pentaho.di.engine.spark:spark-execution-core:jar</exclude>
+        <!-- Exclude Non Production Jars -->
+        <exclude>org.springframework.boot:spring-boot-devtools:jar</exclude>
+        <exclude>org.apache.spark:spark-tags_2.13:jar</exclude>
+        <exclude>org.scalatest:scalatest_2.13:jar</exclude>
+        <exclude>org.scala-lang:scala-reflect:jar</exclude>
+        <exclude>org.scala-lang.modules:scala-xml_2.13:jar</exclude>
+        <exclude>org.spark-project.spark:unused:jar</exclude>
+        <exclude>com.pentaho.di.engine.spark:spark-execution-ui</exclude>
+      </excludes>
+    </dependencySet>
+  </dependencySets>
+
+</assembly>

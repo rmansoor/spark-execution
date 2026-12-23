@@ -1,0 +1,233 @@
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 300 500;
+  font-stretch: 150%;
+  font-display: swap;
+  src: url('./assets/fonts/roboto-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Minimal layout styles - HV UI Kit handles component theming */
+
+.hv-app-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.hv-header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.hv-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.hv-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hv-content-panel {
+  background: var(--color-atmo1, #fff);
+  border-radius: 4px;
+  padding: 24px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+.hv-loading-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 60px 0;
+}
+
+/* ===== Login Page Styles (matches pentaho-server-ui-kit-login-page) ===== */
+
+.cosmic-login-container {
+  width: 100vw !important;
+  height: 100vh !important;
+  position: relative !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: none !important;
+}
+
+/* Full-viewport background image */
+.cosmic-background-section {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-image: url('/images/cosmicbackground.jpg');
+  z-index: 1;
+}
+
+.welcome-text-container {
+  position: absolute;
+  top: 40px;
+  left: 80px;
+  z-index: 10;
+}
+
+.welcome-text-small {
+  font-size: 45px !important;
+  font-weight: 600 !important;
+  line-height: 1.2;
+  color: #ffffff !important;
+}
+
+.welcome-text-large {
+  font-size: 85px !important;
+  font-weight: bold !important;
+  line-height: 1.1;
+  color: #ffffff !important;
+}
+
+.product-name-container {
+  position: absolute;
+  bottom: 80px;
+  left: 80px;
+  z-index: 10;
+}
+
+.product-name-text {
+  font-size: 22px !important;
+  font-weight: 600 !important;
+  color: #ffffff !important;
+}
+
+/* Right panel overlay */
+.login-form-panel {
+  position: absolute !important;
+  top: 0;
+  right: 0;
+  width: 35%;
+  min-width: 500px;
+  height: 100vh;
+  background: #ffffff;
+  padding: 3rem !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  z-index: 20;
+  margin: 0 !important;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.login-form-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 360px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.login-form-title {
+  text-align: center;
+  margin-bottom: 40px;
+  color: #333;
+}
+
+.login-idp-buttons {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 1rem;
+}
+
+.login-idp-link {
+  text-decoration: none;
+}
+
+.login-idp-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100% !important;
+  padding: 12px 16px;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--uikit-colors-primary, #3B82F6);
+  border-radius: 20px;
+  background-color: var(--uikit-colors-primary, #3B82F6);
+  cursor: pointer;
+  font-size: 14px;
+  font-family: inherit;
+  color: #ffffff;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.login-idp-button:hover {
+  background-color: var(--uikit-colors-primaryStrong, #2563EB);
+  border-color: var(--uikit-colors-primaryStrong, #2563EB);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.login-idp-button:active {
+  background-color: var(--uikit-colors-primaryDeep, #1D4ED8);
+  border-color: var(--uikit-colors-primaryDeep, #1D4ED8);
+}
+
+.login-or-separator {
+  display: flex;
+  align-items: center;
+  margin: 24px 0;
+}
+
+.login-or-line {
+  flex: 1;
+  height: 1px;
+  background-color: #ccc;
+}
+
+.login-or-text {
+  padding: 0 12px;
+  color: #999;
+}
+
+.login-footer {
+  margin-top: auto !important;
+  text-align: left;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .login-form-panel {
+    width: 100%;
+    min-width: unset;
+    height: auto;
+    min-height: 100vh;
+    position: relative !important;
+  }
+
+  .cosmic-background-section {
+    display: none;
+  }
+
+  .welcome-text-small {
+    font-size: 24px !important;
+  }
+
+  .welcome-text-large {
+    font-size: 40px !important;
+  }
+}

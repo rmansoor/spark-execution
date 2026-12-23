@@ -1,0 +1,41 @@
+name: spark-execution merge workflow
+
+on:
+  push:
+    branches: [ main ] # This workflow is only triggered on pushes to the main branch (need to be changed to master or '*' once the repo is part of master pipeline)
+    paths-ignore:
+      - .github/**
+
+  workflow_dispatch:
+    inputs:
+      modules_to_build:
+        required: true
+        description: "The modules to build when running from the root of the project. Defaults to everything ('.')"
+        default: "."
+
+jobs:
+  get-version:
+    runs-on: ubuntu-latest
+    outputs:
+      base_version: ${{ steps.get_version.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Install xmllint
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-utils
+      - name: Get version from pom.xml
+        id: get_version
+        run: |
+          version=$(xmllint --xpath 'string(/*[local-name()="project"]/*[local-name()="version"])' pom.xml)
+          echo "version=$version" >> $GITHUB_OUTPUT
+
+  reusable-merge-workflow:
+    needs: get-version
+    uses: pentaho/actions-common/.github/workflows/merge.yml@stable
+    with:
+      base_version: "${{ needs.get-version.outputs.base_version }}"
+      slack_channels: ""
+      sonar_project_key: "spark-execution"
+      modules_to_build: ${{ inputs.modules_to_build }}

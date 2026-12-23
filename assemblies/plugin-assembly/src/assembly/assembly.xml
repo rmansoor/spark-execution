@@ -1,0 +1,44 @@
+<assembly xmlns="http://maven.apache.org/plugins/maven-assembly-plugin/assembly/1.1.3"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/plugins/maven-assembly-plugin/assembly/1.1.3 http://maven.apache.org/xsd/assembly-1.1.3.xsd">
+  <id>spark-execution-plugin</id>
+  <formats>
+    <format>zip</format>
+  </formats>
+  <includeBaseDirectory>true</includeBaseDirectory>
+  <baseDirectory>spark-execution-plugin</baseDirectory>
+  <files>
+    <file>
+      <source>${project.basedir}/src/main/resources/version.xml</source>
+      <filtered>true</filtered>
+    </file>
+  </files>
+
+  <dependencySets>
+    <dependencySet>
+      <outputDirectory>/lib</outputDirectory>
+      <scope>runtime</scope>
+      <useProjectArtifact>false</useProjectArtifact>
+      <useTransitiveDependencies>true</useTransitiveDependencies>
+      <includes>
+        <include>*</include>
+      </includes>
+      <excludes>
+        <exclude>com.pentaho.di.engine.spark:spark-execution-core</exclude>
+        <exclude>com.pentaho.di.engine.spark:pdi-engine-spark</exclude>
+        <exclude>com.pentaho.di.engine.spark:pdi-spark-driver</exclude>
+        <exclude>com.pentaho.di.engine.spark:pdi-spark-engine-operations</exclude>
+        <exclude>com.pentaho.di.engine.spark:pdi-spark-hbase</exclude>
+      </excludes>
+    </dependencySet>
+    <dependencySet>
+      <includes>
+        <include>com.pentaho.di.engine.spark:spark-execution-core</include>
+        <include>com.pentaho.di.engine.spark:pdi-engine-spark</include>
+        <include>com.pentaho.di.engine.spark:pdi-spark-driver</include>
+        <include>com.pentaho.di.engine.spark:pdi-spark-engine-operations</include>
+        <include>com.pentaho.di.engine.spark:pdi-spark-hbase</include>
+      </includes>
+    </dependencySet>
+  </dependencySets>
+</assembly>

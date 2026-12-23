@@ -1,0 +1,2 @@
+ :: Pentaho Daemon ${info.build.version} :: Powered by Spring Boot ${spring-boot.formatted-version} ::
+ --===========================================================================================--
