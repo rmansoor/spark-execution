@@ -49,7 +49,7 @@ public class SparkStepsCategoryTest {
     assertTrue( SparkStepsCategory.isSparkAware( "TableOutput" ) );
     assertFalse( SparkStepsCategory.isSparkAware( "JsonOutput" ) );
     assertFalse( SparkStepsCategory.isSparkAware( "ExcelOutput" ) );
-    assertFalse( SparkStepsCategory.isSparkAware( "JsonInput" ) );
+    assertFalse( SparkStepsCategory.isSparkAware( "XMLInputStream" ) );
     assertTrue( SparkStepsCategory.isSparkAware( "filterrows" ) ); // lowercase
     assertTrue( SparkStepsCategory.isSparkAware( "GROUPBY" ) ); // uppercase
   }

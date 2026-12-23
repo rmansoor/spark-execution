@@ -85,9 +85,9 @@ public class StepCapabilityRegistryTest {
 
   @Test
   public void nativeStepsListed() {
-    assertEquals( 33, registry.getNativeSteps().size() );
+    assertEquals( 35, registry.getNativeSteps().size() );
     assertTrue( registry.isNative( "filterrows" ) );
-    assertFalse( registry.isNative( "JsonInput" ) );
+    assertFalse( registry.isNative( "XMLInputStream" ) );
     assertFalse( registry.isNative( null ) );
   }
 

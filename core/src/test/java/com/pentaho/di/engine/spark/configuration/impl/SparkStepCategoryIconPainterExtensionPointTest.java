@@ -82,7 +82,7 @@ public class SparkStepCategoryIconPainterExtensionPointTest {
 
   @Test
   public void testForceCoalesceStepDrawsForceCoalesceIcon() throws Exception {
-    when( stepMeta.getStepID() ).thenReturn( "JsonInput" );
+    when( stepMeta.getStepID() ).thenReturn( "XMLInputStream" );
     extensionPoint.callExtensionPoint( log, extension );
     verify( extension.gc ).drawImage( eq( "images/force-coalesce.svg" ), any(), eq( 87 ), eq( 208 ) );
     assertEquals( 1, extension.areaOwners.size() );

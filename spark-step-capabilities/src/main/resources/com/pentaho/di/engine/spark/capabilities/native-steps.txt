@@ -5,10 +5,12 @@ AvroInputNew
 AvroOutput
 CsvInput
 Dummy
+ExcelInput
 FilterRows
 GroupBy
 JavaFilter
 JoinRows
+JsonInput
 Mapping
 MappingInput
 MappingOutput
