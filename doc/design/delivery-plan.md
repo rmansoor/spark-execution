@@ -11,7 +11,7 @@ Status: draft for the team. Jira project CWDI, board "CWDI board". Dashboard: "K
 | Team | One team, Team XCaliber, does all the work. Jira has no team of that name yet (the only Jira team is `crosswalk-devs`), so every item carries the label `team-xcaliber` for now. The plan needs these skills inside the one team: engine and daemon (Java, Spark), Spoon UI, license runtime and portal, and someone with Databricks access | With one team the sprints run in sequence and cannot be parallelized, which is why the MVP is 8 sprints. If a skill is missing, the sprints that use it slip |
 | Story points | Rough estimates by the author | Treat as relative sizes, not commitments |
 
-At 30 points per sprint, the MVP (210 points) takes 8 sprints (about 16 weeks). The stretch scope (157 points) is another 5 to 6 sprints.
+At 30 points per sprint, the MVP (215 points) takes 8 sprints (about 16 weeks). The stretch scope (157 points) is another 5 to 6 sprints.
 
 ## 2. What the MVP is
 
@@ -36,117 +36,113 @@ The MVP is the smallest set that makes the feature sellable and honest:
 - Delta merge (CWDI-302, 8 points) stays stretch. Decided on 2026-12-17.
 - Daemon counting and the Spark limit in the issuer (CWDI-272, CWDI-270) are MVP because the counting rule is decided. If the CWDI-133 contract is not ready, ship with the limit declared and not counted, and slip these two.
 
-## 3. How to start (first two weeks)
+## 3. How to start
 
-### Before sprint 1 starts (decisions and access)
+**The plan runs local-first.** On 2026-12-17 the team said it has no Databricks environment that fits yet (Free Edition cannot run the design; see section 3a). About 79% of the MVP needs no Databricks at all, so sprints 1 to 6 are built to run without it. The Databricks-only work moves to sprint 7, and a local stand-in for the riskiest spike runs in sprint 1.
+
+### Before sprint 1 starts
 
 | # | Need | Owner to find | Blocks |
 |---|---|---|---|
-| 1 | Databricks access for the assistant and the team. A workspace exists on AWS (found from a local CLI profile on 2026-12-17). Still needed: a dedicated-mode job cluster or cluster policy, a Unity Catalog volume, a service principal, and a place the cluster can reach the daemon (see section 3a) | Team XCaliber, with whoever administers the workspace | CWDI-261 (S1), CWDI-265 (S5), all of sprint 4 |
+| 1 | Sprint start date and the people of Team XCaliber assigned to each skill area | Team lead | Everything |
 | 2 | A licensed local PDI build and a folder-counted test license | Licensing owner | CWDI-266 (S6) |
-| 3 | Agreement with the CWDI-133 owners that the Spark limit policy is discussed now | Licensing owner | CWDI-267, and later CWDI-270 and CWDI-272 |
-| 4 | Names for the sprint owners, and a sprint start date | Team lead | Everything |
-| 5 | Answers to the open questions in the design (first Databricks cloud, dedicated mode acceptable, Delta only or Delta plus Iceberg) | Product owner | CWDI-261, sprint 5 scope |
-
-### 3a. What the Databricks spikes need from the environment
-
-| Need | Detail |
-|---|---|
-| Workspace | URL and cloud (AWS), Unity Catalog on or off, the Databricks Runtime version to test on (a recent LTS with Spark 4 if available) |
-| Compute | A job cluster definition or policy in **dedicated** access mode (single user). Standard mode and serverless are out of the MVP |
-| Storage | A Unity Catalog catalog, schema and volume the test may write to |
-| Identity | A service principal with rights to submit and cancel runs and write to that volume. OAuth machine-to-machine is preferred over a personal token |
-| Daemon reachability | The driver on the cluster connects back to the daemon over websocket. A daemon on a laptop is not reachable from Databricks. Use a small VM in the same cloud and network, or a tunnel for the first spike. Decide before CWDI-261 |
-| Secrets | Credentials go in environment variables or the local CLI profile, never in chat, Jira, Confluence or the repository |
+| 3 | Docker on the build machines (for the local standalone Spark cluster) | Team | CWDI-346 (S1a) |
+| 4 | A conversation with the CWDI-133 owners about the Spark limit policy | Licensing owner | CWDI-267, later CWDI-270 and CWDI-272 |
+| 5 | The header fix merged: branch `fix/license-header-extra-close` removes a stray ` */` line from 534 Java files. Without it the project does not compile | Team | Every build |
 
 ### Sprint 1, in order
 
-1. **Day 1 to 2:** CWDI-266 (S6, local executor license test). It needs no cloud and settles the licensing rule early.
-2. **Day 1 to 5:** CWDI-261 (S1, run the driver bundle on a Databricks dedicated cluster). This is the biggest risk. If it fails, stop and re-plan before sprint 2.
-3. **Day 2 to 4:** CWDI-265 (S5, Jobs API details), because the Databricks launch stories use its state table.
-4. **In parallel:** the removals (CWDI-275 to CWDI-278). They need no cloud and shrink the bundle, which helps S1. Do HBase first (CWDI-275).
-5. **Day 3:** CWDI-267 (propose the Spark limit policy) and CWDI-269 (register the entitlement IDs). They are short and unblock others.
-6. **End of sprint 1:** a go or no-go review for the Databricks path and the license counting rule. Write the results in the spike tickets and update the design document.
+1. **Day 1:** merge the header fix, so the project builds. Then CWDI-275 (remove HBase), which needs no environment and shrinks the bundle.
+2. **Day 1 to 2:** CWDI-266 (S6): do executors run the license check? Local test, settles the licensing rule early.
+3. **Day 2 to 5:** CWDI-346 (S1a): run the driver bundle on a local Docker standalone Spark cluster with the daemon. It tests Kettle startup in the driver and executors, the plugin folders, the websocket callback, the license check and the bundle size. It does **not** prove anything about Databricks itself.
+4. **In parallel:** the other removals (CWDI-276 to CWDI-280), the Spark limit policy proposal (CWDI-267), and the entitlement ID registration (CWDI-269).
+5. **End of sprint 1:** review. If S1a fails, fix the packaging before anything else is built on it.
 
 ### Go or no-go gates
 
 | Gate | When | Pass | If it fails |
 |---|---|---|---|
-| S1: bundle runs on a dedicated cluster | End of sprint 1 | Driver starts, connects back, runs a transformation | Fix classpath or bundle size first. If it cannot work, redesign the driver packaging before any Databricks story |
 | S6: executors run the license check | End of sprint 1 | Confirmed by test | Adjust the executor role design (CWDI-268) |
-| S5: Jobs API state table | Sprint 1 | Table confirmed | Fix the state map in CWDI-291 |
-| CWDI-133 policy answer | Before sprint 7 | Agreed or a later-version plan | Ship the limit as declared, slip CWDI-270 and CWDI-272 |
-| Mid-MVP checkpoint | End of sprint 4 | A real run reaches Databricks and reports status | Re-plan sprints 5 to 8 with measured velocity |
+| S1a: bundle runs on a local standalone cluster | End of sprint 1 | Driver and executors start, connect back, run a transformation | Fix classpath or bundle size before sprint 2 |
+| Local checkpoint | End of sprint 4 | A large CSV runs distributed on local Spark and lands in a Delta table | Re-plan sprints 5 to 8 with measured velocity |
+| CWDI-133 policy answer | Before sprint 6 | Agreed, or a later-version plan | Ship the Spark limit as declared and not counted. Slip CWDI-270 and CWDI-272 |
+| Databricks environment ready | **Before sprint 7 starts** | Classic dedicated workspace on AWS, daemon reachable, service principal and volume (section 3a) | Sprint 7 and 8 slip. Everything before is unaffected |
+| S1 and S5 on the real workspace | Start of sprint 7 (earlier if the environment is ready sooner: do not wait) | Bundle runs, state table confirmed | Redesign driver packaging for Databricks. The local stand-in lowers the odds of this, it does not remove them |
+
+**The trade-off of this order:** the riskiest Databricks-specific question (S1 on a real cluster) is answered late, in sprint 7. If it fails, sprints 7 and 8 absorb the rework. Mitigations: the local stand-in in sprint 1, and the rule "run S1 and S5 as soon as the environment exists, even if that is before sprint 7".
+
+### 3a. What the Databricks spikes need from the environment
+
+| Need | Detail |
+|---|---|
+| Workspace | A **classic** workspace. A workspace found on this machine is on AWS. Databricks Free Edition cannot be used: serverless only, no custom compute, restricted outbound network, not for commercial use |
+| Trial option | A trial lasts 28 days from sign-up and needs an AWS account for a classic workspace. Start it when sprint 7 starts, not earlier. Use a business email |
+| Compute | A job cluster definition or policy in **dedicated** access mode (single user). Standard mode and serverless are out of the MVP |
+| Storage | A Unity Catalog catalog, schema and volume the test may write to |
+| Identity | A service principal with rights to submit and cancel runs and write to that volume. OAuth machine-to-machine is preferred over a personal token |
+| Daemon reachability | The driver on the cluster connects back to the daemon over websocket. A daemon on a laptop is not reachable from Databricks. Use a small VM in the same cloud and network, or a tunnel for the first spike |
+| Secrets | Credentials go in environment variables or the local CLI profile, never in chat, Jira, Confluence or the repository |
 
 ## 4. Sprints
 
-The sprint names in Jira start with "Spark MVP n" or "Spark Stretch n". Items are in order of dependency inside each sprint. Dependencies between sprints: the capability registry (CWDI-281) comes before the readiness analyzer (CWDI-307); the launch strategy extraction (CWDI-290) comes before the Databricks strategy (CWDI-292); the Databricks path (sprint 4) comes before the Delta steps are run there (sprint 5); roles (CWDI-268) come before daemon counting (CWDI-272).
+The sprint names in Jira start with "Spark MVP n" or "Spark Stretch n". Dependencies between sprints: the capability registry (CWDI-281, sprint 2) comes before the readiness analyzer (CWDI-307, sprint 5); the launch strategy extraction (CWDI-290, sprint 2) comes before the Databricks strategy (CWDI-292, sprint 7); roles (CWDI-268, sprint 2) come before daemon counting (CWDI-272, sprint 6).
 
-| Sprint | Jira id | Goal | Points |
-|---|---|---|---|
-| MVP 1 | 71 | Prove the riskiest assumptions and start the clean-up. | 28 |
-| MVP 2 | 72 | PDI-only engine, capability registry, launch seam, executor licensing. | 30 |
-| MVP 3 | 73 | Large inputs run distributed. Databricks launch core. | 28 |
-| MVP 4 | 74 | A run reaches a Databricks cluster from Spoon. | 27 |
-| MVP 5 | 75 | Delta and Spark data source steps. | 29 |
-| MVP 6 | 76 | Readiness plugin: analyzer, checks, Spoon UI. | 27 |
-| MVP 7 | 77 | Readiness CLI. Licensing enforced end to end. Benchmarks. | 31 |
-| MVP 8 | 78 | End-to-end proof, documentation, release candidate, buffer. | 10 |
-| Stretch 1 | 79 | Error hops and parity core. | 32 |
-| Stretch 2 | 80 | Parity corpus, Delta merge. | 29 |
-| Stretch 3 | 81 | AMQP and batched writers. | 29 |
-| Stretch 4 | 82 | Unity Catalog, step fusion, standard-mode decision. | 28 |
-| Stretch backlog | none | Not scheduled | 39 |
+| Sprint | Jira id | Needs Databricks | Goal | Points |
+|---|---|---|---|---|
+| MVP 1: local spikes, clean-up, licensing start | 71 | No | No Databricks needed. Remove HBase, Parquet, ORC, Kafka, Kinesis and Hadoop aliases. Executor license test (S6). Local stand-in for S1 on a Docker Spark cluster. Agree the Spark limit policy. Register entitlement IDs. | 29 |
+| MVP 2: registry, launch seam, executor roles | 72 | No | No Databricks needed. Capability registry replaces the coalesce list. Extract the launch strategy. Executor and driver license roles, activation delivery, daemon profiles. File URI check. | 31 |
+| MVP 3: distributed inputs, Databricks handle (mock) | 73 | No (mock) | No Databricks needed. Distributed CSV, JSON, Excel and generator inputs. DatabricksAppHandle against a mocked REST client. Benchmarks and network guide. | 28 |
+| MVP 4: lakehouse steps | 74 | No | No Databricks needed. Delta input and output, Spark data source input and output, tested on local Spark. | 29 |
+| MVP 5: readiness plugin core | 75 | No | No Databricks needed. Readiness plugin skeleton, analyzer, transformation checks, Spoon badges and panel. | 27 |
+| MVP 6: readiness CLI, licensing enforcement, run configuration | 76 | No | No Databricks needed. Readiness CLI. Daemon counting, licensing tests, issuer and portal limit. Databricks run configuration dialog. | 31 |
+| MVP 7: Databricks environment, real spikes and launch path | 77 | **Yes** | NEEDS the Databricks environment (classic workspace on AWS, daemon reachable). Real S1 and S5, launch strategy, artifact stager, failure reasons, entitlement checks at entry points. | 30 |
+| MVP 8: end-to-end, documentation, release candidate | 78 | **Yes** | Databricks end-to-end suite, user documentation. Buffer for slipped items. | 10 |
+| Stretch 1: error hops and parity core | 79 | No | Error hops, parity clone, run both engines, comparison rules. | 32 |
+| Stretch 2: parity corpus, Delta merge | 80 | No | Parity corpus of 50 transformations, Delta merge, effort report, per-step run mode. | 29 |
+| Stretch 3: AMQP and batched writers | 81 | No | AMQP step, operation and tests, convert-streaming action, batched JDBC writers. | 29 |
+| Stretch 4: Unity Catalog and standard-mode decision | 82 | Spikes S3, S4 only | Step fusion, Unity Catalog browsing, spikes S2 to S4, decision record on standard access mode. | 28 |
+| Stretch backlog | none | No | Not scheduled | 39 |
 
-MVP total: 210 points in 8 sprints. Stretch total: 157 points: 118 in four stretch sprints and 39 not scheduled.
+MVP total: 215 points in 8 sprints (40 items). Stretch total: 157 points: 118 in four stretch sprints and 39 not scheduled.
 
 ## 5. Sprint detail
 
-### MVP 1: Prove the riskiest assumptions and start the clean-up. (28 points)
+### MVP 1: local spikes, clean-up, licensing start (29 points)
 
 | Key | Item | Points |
 |---|---|---|
-| CWDI-261 | S1: run the current driver bundle as a JAR task on a Databricks dedicated job cluster | 5 |
-| CWDI-265 | S5: Databricks Jobs API details | 3 |
 | CWDI-266 | S6: confirm that Spark executors run the license check (local multi-executor test) | 2 |
-| CWDI-267 | Propose the Spark application limit policy for the v4 entitlement contract (with CWDI-134 and CWDI-135) | 3 |
-| CWDI-269 | Register plugin.spark-engine, plugin.spark-readiness, plugin.databricks, plugin.delta, plugin.spark-streaming in the portal catalog | 2 |
+| CWDI-346 | S1a: run the driver bundle on a local standalone Spark cluster (stand-in for S1) | 5 |
 | CWDI-275 | Remove the HBase module and the daemon assembly HBase client | 3 |
 | CWDI-276 | Remove the Parquet, ORC and Kafka native operations and the big-data and shim dependencies | 5 |
 | CWDI-277 | Remove the Kinesis native operation and the EE AMQP dependency (AMQP returns in the AMQP epic) | 3 |
 | CWDI-278 | Remove the HadoopFileInput and HadoopFileOutput aliases and fix the MQTTConsumer listing | 2 |
+| CWDI-279 | Remove the Hive Warehouse Connector and the Impala table action; review the Hive table action | 3 |
+| CWDI-280 | Clean up shim-related AppBuilderContext exclusions and unused version properties | 1 |
+| CWDI-267 | Propose the Spark application limit policy for the v4 entitlement contract (with CWDI-134 and CWDI-135) | 3 |
+| CWDI-269 | Register plugin.spark-engine, plugin.spark-readiness, plugin.databricks, plugin.delta, plugin.spark-streaming in the portal catalog | 2 |
 
-### MVP 2: PDI-only engine, capability registry, launch seam, executor licensing. (30 points)
+### MVP 2: registry, launch seam, executor roles (31 points)
 
 | Key | Item | Points |
 |---|---|---|
-| CWDI-279 | Remove the Hive Warehouse Connector and the Impala table action; review the Hive table action | 3 |
-| CWDI-280 | Clean up shim-related AppBuilderContext exclusions and unused version properties | 1 |
 | CWDI-281 | B1: step capability registry (spark-step-capabilities) replacing FORCE_COALESCE_STEPS | 8 |
 | CWDI-288 | Check that file steps resolve Spark file-system URIs without named clusters | 3 |
 | CWDI-290 | Extract SparkLaunchStrategy from SparkRunner (no behavior change) | 5 |
 | CWDI-268 | Runtime roles PROCESS, SPARK_DRIVER, SPARK_EXECUTOR; executors verify and take no slot | 5 |
 | CWDI-271 | SystemManager: choose license role by driver or executor JVM; deliver the activation to cluster nodes | 5 |
+| CWDI-294 | Daemon Databricks profiles: host, OAuth M2M or PAT, secret references | 5 |
 
-### MVP 3: Large inputs run distributed. Databricks launch core. (28 points)
+### MVP 3: distributed inputs, Databricks handle (mock) (28 points)
 
 | Key | Item | Points |
 |---|---|---|
 | CWDI-282 | B2: distributed inputs (CSV, JSON, Excel, DataGrid, RowGenerator, Sequence) | 13 |
 | CWDI-291 | DatabricksAppHandle implementing SparkAppHandle (poll, state map, kill) | 8 |
-| CWDI-294 | Daemon Databricks profiles: host, OAuth M2M or PAT, secret references | 5 |
 | CWDI-298 | Document network requirements for the driver callback to the daemon | 2 |
+| CWDI-322 | Benchmarks for the capability registry and distributed input changes | 5 |
 
-### MVP 4: A run reaches a Databricks cluster from Spoon. (27 points)
-
-| Key | Item | Points |
-|---|---|---|
-| CWDI-292 | DatabricksLaunchStrategy and DatabricksResourceManagerService | 8 |
-| CWDI-293 | ArtifactStager: bundle build, hash cache and upload to a Unity Catalog volume | 8 |
-| CWDI-295 | DatabricksRunConfiguration and Spoon dialog | 8 |
-| CWDI-296 | Show Databricks failure reasons through StopReasonInfo | 3 |
-
-### MVP 5: Delta and Spark data source steps. (29 points)
+### MVP 4: lakehouse steps (29 points)
 
 | Key | Item | Points |
 |---|---|---|
@@ -154,7 +150,7 @@ MVP total: 210 points in 8 sprints. Stretch total: 157 points: 118 in four stret
 | CWDI-300 | Delta Table Output step and operation | 8 |
 | CWDI-301 | Spark Data Source Input and Output steps (parquet, orc, avro, csv, json, text) | 13 |
 
-### MVP 6: Readiness plugin: analyzer, checks, Spoon UI. (27 points)
+### MVP 5: readiness plugin core (27 points)
 
 | Key | Item | Points |
 |---|---|---|
@@ -163,7 +159,7 @@ MVP total: 210 points in 8 sprints. Stretch total: 157 points: 118 in four stret
 | CWDI-308 | Readiness checks at transformation level (paths, variables, sub-transformations, hops) | 8 |
 | CWDI-309 | Spoon UI for readiness: canvas badges and readiness panel | 8 |
 
-### MVP 7: Readiness CLI. Licensing enforced end to end. Benchmarks. (31 points)
+### MVP 6: readiness CLI, licensing enforcement, run configuration (31 points)
 
 | Key | Item | Points |
 |---|---|---|
@@ -171,53 +167,63 @@ MVP total: 210 points in 8 sprints. Stretch total: 157 points: 118 in four stret
 | CWDI-272 | Daemon: require plugin.spark-engine at startup; count running requests against the Spark limit | 8 |
 | CWDI-273 | Licensing tests: local cluster, limit 1, crash frees the slot, soft limit | 5 |
 | CWDI-270 | Issuer and portal: issue and show the Spark application limit | 5 |
-| CWDI-274 | requireEntitlement at each add-on entry point (databricks, delta, spark-streaming, spark-readiness) | 3 |
-| CWDI-322 | Benchmarks for the capability registry and distributed input changes | 5 |
+| CWDI-295 | DatabricksRunConfiguration and Spoon dialog | 8 |
 
-### MVP 8: End-to-end proof, documentation, release candidate, buffer. (10 points)
+### MVP 7: Databricks environment, real spikes and launch path (30 points)
+
+| Key | Item | Points |
+|---|---|---|
+| CWDI-261 | S1: run the current driver bundle as a JAR task on a Databricks dedicated job cluster | 5 |
+| CWDI-265 | S5: Databricks Jobs API details | 3 |
+| CWDI-292 | DatabricksLaunchStrategy and DatabricksResourceManagerService | 8 |
+| CWDI-293 | ArtifactStager: bundle build, hash cache and upload to a Unity Catalog volume | 8 |
+| CWDI-296 | Show Databricks failure reasons through StopReasonInfo | 3 |
+| CWDI-274 | requireEntitlement at each add-on entry point (databricks, delta, spark-streaming, spark-readiness) | 3 |
+
+### MVP 8: end-to-end, documentation, release candidate (10 points)
 
 | Key | Item | Points |
 |---|---|---|
 | CWDI-297 | Databricks end-to-end test in a sandbox workspace | 5 |
 | CWDI-323 | User documentation: Databricks setup, new steps and licensing | 5 |
 
-### Stretch 1: Error hops and parity core. (32 points)
+### Stretch 1: error hops and parity core (32 points)
 
 | Key | Item | Points |
 |---|---|---|
+| CWDI-283 | B4: error hops (putError side output and thresholds) | 8 |
 | CWDI-313 | Parity: clone the transformation, inject capture sinks and sample inputs | 8 |
 | CWDI-314 | Parity: run on the Kettle engine and the Spark engine and collect outputs | 8 |
 | CWDI-315 | Parity: type-aware comparison rules and report | 8 |
-| CWDI-283 | B4: error hops (putError side output and thresholds) | 8 |
 
-### Stretch 2: Parity corpus, Delta merge. (29 points)
+### Stretch 2: parity corpus, Delta merge (29 points)
 
 | Key | Item | Points |
 |---|---|---|
-| CWDI-316 | Parity corpus of 50 transformations with expected outputs in CI | 13 |
+| CWDI-287 | B7: per-step run mode (DISTRIBUTED or DRIVER_ONLY) | 3 |
 | CWDI-302 | Delta Table Merge step with source dedupe on key | 8 |
 | CWDI-311 | Readiness effort estimate and migration backlog report | 5 |
-| CWDI-287 | B7: per-step run mode (DISTRIBUTED or DRIVER_ONLY) | 3 |
+| CWDI-316 | Parity corpus of 50 transformations with expected outputs in CI | 13 |
 
-### Stretch 3: AMQP and batched writers. (29 points)
+### Stretch 3: AMQP and batched writers (29 points)
 
 | Key | Item | Points |
 |---|---|---|
+| CWDI-284 | B3: batched JDBC writers for InsertUpdate, Update and Delete | 8 |
+| CWDI-312 | Convert streaming steps action (AmqpConsumer to SparkAmqpInput) | 5 |
 | CWDI-317 | SparkAmqpInput meta and dialog on BaseStreamStepMeta | 8 |
 | CWDI-318 | SparkAmqpOperation using the new meta and AmqpSparkReceiver | 5 |
 | CWDI-319 | AMQP tests and documentation | 3 |
-| CWDI-312 | Convert streaming steps action (AmqpConsumer to SparkAmqpInput) | 5 |
-| CWDI-284 | B3: batched JDBC writers for InsertUpdate, Update and Delete | 8 |
 
-### Stretch 4: Unity Catalog, step fusion, standard-mode decision. (28 points)
+### Stretch 4: Unity Catalog and standard-mode decision (28 points)
 
 | Key | Item | Points |
 |---|---|---|
-| CWDI-285 | B5: fuse consecutive row-local generic steps | 5 |
-| CWDI-303 | Unity Catalog browsing in Spoon through the daemon | 8 |
 | CWDI-262 | S2: audit RDD, JavaSparkContext, AccumulatorV2 and spark.jars use for standard access mode | 5 |
 | CWDI-263 | S3: Dataset.mapPartitions with Kettle classes on standard compute (Runtime 15.4+) | 3 |
 | CWDI-264 | S4: event and metric flow without an inbound path to the daemon | 5 |
+| CWDI-285 | B5: fuse consecutive row-local generic steps | 5 |
+| CWDI-303 | Unity Catalog browsing in Spoon through the daemon | 8 |
 | CWDI-324 | Decision record: Databricks standard access mode | 2 |
 
 ### Stretch backlog, not scheduled (39 points)
@@ -254,12 +260,12 @@ The MVP is done when all of these are shown on the Databricks sandbox, with a li
 | Risk | Effect on the plan | What to do |
 |---|---|---|
 | Velocity is lower than 30 | MVP takes more than 8 sprints | Re-plan after sprint 2. The scope boundary calls in section 2 are the first things to cut or add |
-| S1 fails | Sprints 3 to 8 move | Treat sprint 1 as a gate. Do not start Databricks stories before it passes |
+| S1 fails on the real Databricks workspace (found only in sprint 7) | Sprints 7 and 8 absorb the rework | The local stand-in S1a (CWDI-346) in sprint 1 catches packaging problems early. Run the real S1 as soon as the environment exists, not at sprint 7 |
 | CWDI-133 contract is frozen without the Spark limit | CWDI-270 and CWDI-272 slip | Ship the limit as declared and not counted. Agree a later payload version |
-| No Databricks sandbox | Sprint 1 spikes and all of sprint 4 and 8 are blocked | Get the workspace before the sprint starts (section 3) |
+| No Databricks environment by sprint 7 | Sprints 7 and 8 are blocked. Sprints 1 to 6 are not | Arrange the classic workspace, the daemon host and the service principal during sprints 1 to 6 (section 3a). Mind the 28-day trial clock |
 | One person holds licensing knowledge | Licensing stories queue behind one person | Pair on CWDI-268 and CWDI-272 |
 | Distributed inputs (CWDI-282, 13 points) are larger than estimated | Sprint 3 overruns | Split by input type. CSV first, the rest follow |
-| Spoon UI work (run configuration, readiness panel) has no owner yet | Sprints 4 and 6 stall | Name the owner before sprint 4 |
+| Spoon UI work (run configuration, readiness panel) has no named person in Team XCaliber | Sprints 5 and 6 stall | Name the person before sprint 5 |
 
 ## 9. Where things are
 

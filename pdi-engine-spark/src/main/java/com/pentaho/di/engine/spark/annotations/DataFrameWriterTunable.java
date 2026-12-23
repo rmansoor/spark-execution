@@ -33,9 +33,7 @@ import java.lang.annotation.Target;
  * and apply the tuning parameters available
  * <p>
  * DataFrameWriterTunable settings are applied through
- * {@link com.pentaho.di.engine.spark.impl.ops.ParquetOutputSparkOperation}
  * {@link com.pentaho.di.engine.spark.impl.ops.AvroOutputSparkOperation}
- * {@link com.pentaho.di.engine.spark.impl.ops.OrcOutputSparkOperation}
  * {@link com.pentaho.di.engine.spark.impl.ops.FileOutputSparkOperation}
  */
 @Retention( RetentionPolicy.RUNTIME )

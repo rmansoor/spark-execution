@@ -100,6 +100,24 @@ public class SparkConfigGenerator {
   private static final String ARG_JAVA_LOCALE = "-Djava.locale.providers=COMPAT,SPI";
   private static final String ARG_ARCHIVE_DIR_NAME_METASTORE = "-DarchiveDirNameMetastore=";
   private static final String ARG_ARCHIVE_DIR_EXECUTOR = "-DarchiveDirNameExecutor=";
+  /** Names the licensing role of the JVM (org.pentaho.di.license.Role). Spark drivers and executors take no slot. */
+  static final String ARG_LICENSE_ROLE_DRIVER = "-Dhelix.license.role=SPARK_DRIVER";
+  static final String ARG_LICENSE_ROLE_EXECUTOR = "-Dhelix.license.role=SPARK_EXECUTOR";
+  static final String LICENSE_ENV = "HELIX_LICENSE";
+  /** Spark properties that carry the activation to the driver and the executors. */
+  static final List<String> LICENSE_ENV_PROPERTIES = List.of(
+    "spark.executorEnv." + LICENSE_ENV,
+    "spark.yarn.appMasterEnv." + LICENSE_ENV,
+    "spark.kubernetes.driverEnv." + LICENSE_ENV );
+  static final String SPARK_PRPTY_REDACTION_REGEX = "spark.redaction.regex";
+  static final String SPARK_PRPTY_FILES = "spark.files";
+  static final String SPARK_PRPTY_DRV_EXTRA_CLASSPATH = "spark.driver.extraClassPath";
+  private static final String K8S_MASTER_PREFIX = "k8s://";
+  private static final String LOCAL_SCHEME = "local://";
+  /** Spark 4.0.1 default redaction pattern (spark.redaction.regex), which our value would otherwise replace. */
+  static final String SPARK_DEFAULT_REDACTION_REGEX = "(?i)secret|password|token|access[.]?key";
+  /** Added to the redaction pattern so the activation never shows in the Spark UI, event logs or verbose output. */
+  static final String LICENSE_REDACTION_REGEX = "(?i:helix)";
 
   @Autowired
   private ApplicationProperties config;
@@ -135,6 +153,7 @@ public class SparkConfigGenerator {
       Files.createDirectories( confDir );
       Path conf = getConfFile( confDir );
       Files.createFile( conf );
+      restrictToOwner( conf );
       Properties properties = new Properties();
 
       // get final list of all spark properties that have been set from all the data sources.
@@ -145,6 +164,7 @@ public class SparkConfigGenerator {
       // Allow the resource manager to add any manager-specific Spark properties
       // (e.g. Kubernetes pod labels for request-id-based pod identification).
       sparkResourceManagerService.enrichSparkProperties( allSparkProperties, requestId );
+      addLicenseActivation( allSparkProperties );
 
       // add all spark properties to default config properties
       for ( Map.Entry<String, String> propEntry : allSparkProperties.entrySet() ) {
@@ -181,7 +201,8 @@ public class SparkConfigGenerator {
 
     // Append system-managed flags last so they take precedence
     sb.append( ARG_CLIENT_ID ).append( CLIENT_ID_EXECUTOR ).append( WHITE_SPACE )
-      .append( ARG_JAVA_LOCALE ).append( WHITE_SPACE );
+      .append( ARG_JAVA_LOCALE ).append( WHITE_SPACE )
+      .append( ARG_LICENSE_ROLE_EXECUTOR ).append( WHITE_SPACE );
 
     // for client mode, there are no executors, so this will have no effect
     conditionallyAddArchiveDirNames( sb, true );
@@ -207,7 +228,8 @@ public class SparkConfigGenerator {
 
     // Append system-managed flags last so they take precedence
     sb.append( ARG_CLIENT_ID ).append( CLIENT_ID_DRIVER ).append( WHITE_SPACE )
-      .append( ARG_JAVA_LOCALE ).append( WHITE_SPACE );
+      .append( ARG_JAVA_LOCALE ).append( WHITE_SPACE )
+      .append( ARG_LICENSE_ROLE_DRIVER ).append( WHITE_SPACE );
 
     // for client mode, spark doesn't transfer archives for driver and client machine should have them already
     conditionallyAddArchiveDirNames( sb, !isClientMode() );
@@ -411,9 +433,102 @@ public class SparkConfigGenerator {
 
     systemSparkProperties.put( SPARK_PRPTY_DRV_EXTRA_JOPTS, driverExtraJavaOptions( userDriverOpts ) );
     systemSparkProperties.put( SPARK_PRPTY_EXEC_EXTRA_JOPTS, executorExtraJavaOptions( userExecutorOpts ) );
-    systemSparkProperties.put( SPARK_PRPTY_JARS, jars.stream().collect( Collectors.joining( COMMA ) ) );
+    systemSparkProperties.put( SPARK_PRPTY_JARS,
+      jars.stream().map( this::toImagePath ).collect( Collectors.joining( COMMA ) ) );
+    String userFiles = resolvedUserProperties.get( SPARK_PRPTY_FILES );
+    if ( StringUtils.isNotBlank( userFiles ) && isKubernetesClusterModeWithImage() ) {
+      systemSparkProperties.put( SPARK_PRPTY_FILES, java.util.Arrays.stream( userFiles.split( COMMA ) )
+        .map( String::trim ).map( this::toImagePath ).collect( Collectors.joining( COMMA ) ) );
+    }
+    if ( isClientMode() ) {
+      String classPathFirst = classPathFirstJars();
+      if ( !classPathFirst.isEmpty() ) {
+        String userDriverClassPath = resolvedUserProperties.getOrDefault( SPARK_PRPTY_DRV_EXTRA_CLASSPATH, "" ).trim();
+        systemSparkProperties.put( SPARK_PRPTY_DRV_EXTRA_CLASSPATH,
+          userDriverClassPath.isEmpty() ? classPathFirst : classPathFirst + java.io.File.pathSeparator + userDriverClassPath );
+      }
+    }
+    systemSparkProperties.put( SPARK_PRPTY_REDACTION_REGEX,
+      redactionRegex( resolvedUserProperties.get( SPARK_PRPTY_REDACTION_REGEX ) ) );
 
     return systemSparkProperties;
+  }
+
+  /**
+   * The PDI jars that must come before Spark's own copies on the driver class path (client mode), joined with the
+   * path separator. They are the jars in {@code sparkApp/lib} whose names start with one of the
+   * {@code classPathFirstJars} prefixes.
+   */
+  String classPathFirstJars() {
+    String prefixes = config.getClassPathFirstJars();
+    if ( StringUtils.isBlank( prefixes ) || StringUtils.isBlank( config.getSparkApp() ) ) {
+      return "";
+    }
+    java.io.File lib = java.nio.file.Paths.get( config.getSparkApp(), "lib" ).toFile();
+    java.io.File[] files = lib.listFiles();
+    if ( files == null ) {
+      return "";
+    }
+    java.util.List<String> wanted = java.util.Arrays.stream( prefixes.split( COMMA ) ).map( String::trim )
+      .filter( StringUtils::isNotEmpty ).collect( Collectors.toList() );
+    return java.util.Arrays.stream( files )
+      .filter( f -> f.getName().endsWith( ".jar" ) && wanted.stream().anyMatch( f.getName()::startsWith ) )
+      .map( java.io.File::getAbsolutePath ).sorted()
+      .collect( Collectors.joining( java.io.File.pathSeparator ) );
+  }
+
+  boolean isKubernetesClusterModeWithImage() {
+    return StringUtils.startsWith( config.getSparkMaster(), K8S_MASTER_PREFIX ) && !isClientMode()
+      && StringUtils.isNotBlank( config.getKubernetesImageSparkApp() ) && StringUtils.isNotBlank( config.getSparkApp() );
+  }
+
+  /**
+   * In Kubernetes cluster mode with {@code kubernetesImageSparkApp} set, maps a path under {@code sparkApp} on the
+   * daemon machine to the same file in the container image ({@code local://...}). Other paths are unchanged.
+   */
+  String toImagePath( String path ) {
+    if ( !isKubernetesClusterModeWithImage() || StringUtils.isBlank( path ) || path.contains( "://" ) ) {
+      return path;
+    }
+    java.nio.file.Path home = java.nio.file.Paths.get( config.getSparkApp() ).toAbsolutePath().normalize();
+    java.nio.file.Path file = java.nio.file.Paths.get( path ).toAbsolutePath().normalize();
+    if ( !file.startsWith( home ) ) {
+      return path;
+    }
+    String imageHome = StringUtils.removeEnd( config.getKubernetesImageSparkApp().trim(), "/" );
+    return LOCAL_SCHEME + imageHome + "/" + home.relativize( file ).toString().replace( java.io.File.separatorChar, '/' );
+  }
+
+  /**
+   * The {@code spark.redaction.regex} value: the user's pattern (or Spark's default when there is none) plus a term
+   * that matches the license activation's names, so Spark hides its value in the UI and in logs.
+   */
+  static String redactionRegex( String userRegex ) {
+    String base = StringUtils.isBlank( userRegex ) ? SPARK_DEFAULT_REDACTION_REGEX : userRegex.trim();
+    return base.contains( LICENSE_REDACTION_REGEX ) ? base : base + "|" + LICENSE_REDACTION_REGEX;
+  }
+
+  /**
+   * Adds the license activation to the properties that reach the driver and executors. The value comes only from the
+   * daemon's own configuration. It is not recorded in the config setter map, which is shown to users.
+   */
+  void addLicenseActivation( Map<String, String> sparkProperties ) {
+    String activation = config.getLicenseActivation();
+    if ( StringUtils.isBlank( activation ) ) {
+      return;
+    }
+    for ( String name : LICENSE_ENV_PROPERTIES ) {
+      sparkProperties.put( name, activation.trim() );
+    }
+  }
+
+  /** Limits the file to its owner, where the file system supports it. The file can hold the activation. */
+  private static void restrictToOwner( Path file ) {
+    try {
+      Files.setPosixFilePermissions( file, java.nio.file.attribute.PosixFilePermissions.fromString( "rw-------" ) );
+    } catch ( UnsupportedOperationException | IOException e ) {
+      LOG.atWarn().log( "Could not restrict permissions on {}", file.getFileName() );
+    }
   }
 
   /**

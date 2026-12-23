@@ -39,21 +39,15 @@ import java.util.stream.Stream;
  */
 public class SparkTunableProperties {
   private static final Map<String, List<String>> stepMap = ImmutableMap.<String, List<String>>builder()
-    .put( "ParquetInput", nonTunable() )
-    .put( "ParquetOutput", multiTunable( dataFrameWriterTunable(), datasetTunable() ) )
     .put( "AvroOutput", multiTunable( dataFrameWriterTunable(), datasetTunable() ) )
     .put( "AvroInputNew", nonTunable() )
-    .put( "OrcOutput", multiTunable( dataFrameWriterTunable(), datasetTunable() ) )
-    .put( "OrcInput", nonTunable() )
 
     .put( "Dummy", datasetTunable() )
 
     .put( "TableInput", jdbcTunable() )
     // Reminder to add the other steps tunable options
     .put( "TextFileInput", nonTunable() )
-    .put( "HadoopFileInputPlugin", nonTunable() )
     .put( "TextFileOutput", datasetTunable() )
-    .put( "HadoopFileOutputPlugin", datasetTunable() )
     .put( "FilterRows", datasetTunable() )
     .put( "StreamLookup", datasetTunable() )
     .put( "SortRows", datasetTunable() )
@@ -79,16 +73,8 @@ public class SparkTunableProperties {
     .put( "JoinRows", multiTunable( datasetTunable(), joinTunable() ) )
     .put( "JavaFilter", datasetTunable() )
 
-    // Step List Pulled from pdi-spark-hbase-ee beans.xml
-    .put( "HBaseInput", nonTunable() )
-    .put( "HBaseOutput", datasetTunable() )
     //    .put( "RecordsFromStream", datasetTunable()
-    .put( "KafkaConsumerInput", nonTunable() )
-    .put( "KinesisConsumer", nonTunable() )
-    .put( "MQTTConsumer", nonTunable() )
 
-    // Step List Pulled from pdi-spark-engine-operations-ee beans.xml
-    .put( "AmqpConsumer", nonTunable() )
 
     // Steps that are not supported with Spark
     .put( "JobExecutor", nonTunable() )

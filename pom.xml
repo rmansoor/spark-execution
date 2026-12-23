@@ -54,15 +54,11 @@
     <jakarta.websocket-api.version>2.1.1</jakarta.websocket-api.version> <!-- Keep override - newer than upstream 2.1.0 -->
     <jakarta.validation.version>3.0.2</jakarta.validation.version>
     <javassist.version>3.30.2-GA</javassist.version>
-    <!--forcing 2.6.7 here because it's compatible with what's already on the spark classpath-->
-    <aws.required.jackson-cbor.version>2.6.7</aws.required.jackson-cbor.version>
-    <aws-java-sdk-kinesis.version>1.11.76</aws-java-sdk-kinesis.version>
     <scala.version>2.13.16</scala.version>
 
     <!-- The next dependency is needed for unit tests executions with spark -->
     <fasterxml-jackson.test.version>2.19.2</fasterxml-jackson.test.version>
     <hamcrest-all.version>1.3</hamcrest-all.version>
-    <hbase.version>1.4.8</hbase.version>
 
     <spring.version>6.2.11</spring.version>
     <spring-security.version>6.5.10</spring-security.version>
@@ -82,30 +78,6 @@
         <scope>import</scope>
       </dependency>
 
-      <dependency>
-        <groupId>org.apache.hbase</groupId>
-        <artifactId>hbase-client</artifactId>
-        <version>${hbase.version}</version>
-        <scope>provided</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.hbase</groupId>
-        <artifactId>hbase-server</artifactId>
-        <version>${hbase.version}</version>
-        <scope>provided</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.hbase</groupId>
-        <artifactId>hbase-common</artifactId>
-        <version>${hbase.version}</version>
-        <scope>provided</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.hbase</groupId>
-        <artifactId>hbase-protocol</artifactId>
-        <version>${hbase.version}</version>
-        <scope>provided</scope>
-      </dependency>
       <dependency>
         <groupId>jakarta.websocket</groupId>
         <artifactId>jakarta.websocket-api</artifactId>
@@ -263,6 +235,7 @@
   </dependencies>
 
   <modules>
+    <module>spark-step-capabilities</module>
     <module>core</module>
     <module>pdi-engine-spark</module>
     <module>pdi-spark-app</module>

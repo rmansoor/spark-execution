@@ -14,8 +14,6 @@
   <packaging>pom</packaging>
 
   <properties>
-    <big-data-plugin.version>${project.version}</big-data-plugin.version>
-    <pentaho-hadoop-shims.version>${project.version}</pentaho-hadoop-shims.version>
 
     <slf4s.version>1.7.25</slf4s.version>
   </properties>
@@ -23,6 +21,5 @@
   <modules>
     <module>pdi-spark-driver</module>
     <module>pdi-spark-engine-operations</module>
-    <module>pdi-spark-hbase</module>
   </modules>
 </project>

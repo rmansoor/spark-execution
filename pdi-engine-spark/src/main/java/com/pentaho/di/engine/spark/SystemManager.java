@@ -32,6 +32,7 @@ import com.pentaho.di.engine.spark.plugintype.SparkOperationMappingPluginType;
 import com.pentaho.di.engine.spark.util.Util;
 import org.pentaho.di.core.Const;
 import org.pentaho.di.core.KettleClientEnvironment;
+import org.apache.spark.SparkEnv;
 import org.pentaho.di.core.KettleEnvironment;
 import org.pentaho.di.core.compress.CompressionPluginType;
 import org.pentaho.di.core.encryption.TwoWayPasswordEncoderPluginType;
@@ -112,17 +113,12 @@ public class SystemManager {
   private static final String SYSTEM_PROPERTY_ARCHIVE_DIR_EXECUTOR = "archiveDirNameExecutor";
   @VisibleForTesting
   public static final AtomicReference<SystemManager> instance = new AtomicReference<>();
-  private static final String HADOOP_FILE_OUTPUT_PLUGIN = "HadoopFileOutputPlugin";
-  private static final String TEXT_FILE_OUTPUT_PLUGIN = "TextFileOutput";
-  private static final String HADOOP_FILE_INPUT_PLUGIN = "HadoopFileInputPlugin";
-  private static final String TEXT_FILE_INPUT_PLUGIN = "TextFileInput";
 
   // Message keys
   private static final String INITIALIZING_KETTLE_ENVIRONMENT = "SystemManager.InitializingKettleEnvironment";
   private static final String SETTING_KETTLE_CLIENT_ENVIRONMENT = "SystemManager.SettingKettleClientEnvironment";
   private static final String KETTLE_CLIENT_INIT_PHASE1 = "SystemManager.KettleClientInitPhase1";
   private static final String KETTLE_CLIENT_INIT_PHASE2 = "SystemManager.KettleClientInitPhase2";
-  private static final String OVERRIDING_PLUGIN_PHASE = "SystemManager.OverridingPluginPhase";
   private static final String INITIALIZING_KETTLE_ENVIRONMENT_COMPLETE =
     "SystemManager.InitializingKettleEnvironmentComplete";
   private static final String UNABLE_TO_LOG_PLUGIN_REGISTRY = "SystemManager.UnableToLogPluginRegistry";
@@ -180,6 +176,8 @@ public class SystemManager {
     setExecutorAssembly( directory );
     setMetastoreArchive( directory );
 
+    selectLicenseRole();
+
     String clientId = System.getProperty( SYSTEM_PROPERTY_CLIENT_ID, CLIENT_ID_DEFAULT );
 
     LOG.atDebug().log( BaseMessages.getString( PKG, SETTING_KETTLE_CLIENT_ENVIRONMENT, clientId ) );
@@ -206,10 +204,45 @@ public class SystemManager {
       CompressionPluginType.getInstance()
     ), false );
 
-    LOG.atDebug().log( BaseMessages.getString( PKG, OVERRIDING_PLUGIN_PHASE ) );
-    Util.overridePlugin( HADOOP_FILE_INPUT_PLUGIN, TEXT_FILE_INPUT_PLUGIN );
-    Util.overridePlugin( HADOOP_FILE_OUTPUT_PLUGIN, TEXT_FILE_OUTPUT_PLUGIN );
     LOG.atInfo().log( BaseMessages.getString( PKG, INITIALIZING_KETTLE_ENVIRONMENT_COMPLETE ) );
+  }
+
+  /** Names the licensing role of this JVM (org.pentaho.di.license.Role). Unset means a PDI process. */
+  public static final String SYSTEM_PROPERTY_LICENSE_ROLE = "helix.license.role";
+  public static final String LICENSE_ROLE_SPARK_DRIVER = "SPARK_DRIVER";
+  public static final String LICENSE_ROLE_SPARK_EXECUTOR = "SPARK_EXECUTOR";
+  private static final String SPARK_DRIVER_EXECUTOR_ID = "driver";
+
+  /**
+   * Tells the license check what this JVM is, before {@code KettleEnvironment.init} runs it: the Spark driver or a
+   * Spark executor. Spark drivers and executors verify the license on their own JVM and take no process slot, because
+   * the daemon counts the Spark application as one instance.
+   * <p>
+   * The daemon normally sets the role with a {@code -D} option, and that value is kept. This is the fallback for a
+   * Spark JVM that was started another way. Nothing changes when the Kettle environment is already initialized
+   * (for example Spoon or Carte running Spark in the same JVM), or when this JVM is not a Spark JVM.
+   */
+  protected static void selectLicenseRole() {
+    if ( KettleEnvironment.isInitialized() || System.getProperty( SYSTEM_PROPERTY_LICENSE_ROLE ) != null ) {
+      return;
+    }
+    SparkEnv sparkEnv = SparkEnv.get();
+    String role = licenseRoleFor( sparkEnv == null ? null : sparkEnv.executorId() );
+    if ( role != null ) {
+      System.setProperty( SYSTEM_PROPERTY_LICENSE_ROLE, role );
+      LOG.atDebug().log( "License role of this JVM: {}", role );
+    }
+  }
+
+  /**
+   * @param executorId the Spark executor id of this JVM ("driver" for the driver), or null outside Spark
+   * @return the license role name, or null when this is not a Spark JVM
+   */
+  static String licenseRoleFor( String executorId ) {
+    if ( executorId == null ) {
+      return null;
+    }
+    return SPARK_DRIVER_EXECUTOR_ID.equals( executorId ) ? LICENSE_ROLE_SPARK_DRIVER : LICENSE_ROLE_SPARK_EXECUTOR;
   }
 
   /**

@@ -98,7 +98,7 @@ public class FileInputSparkOperationTest extends BaseSparkTest {
 
   @Before public void init() throws KettlePluginException {
     metricsAccumulator = new MetricsAccumulator( javaSparkContext, "FileIn" );
-    when( pluginRegistry.getOperationFactoryByStepId( "HadoopFileInputPlugin" ) )
+    when( pluginRegistry.getOperationFactoryByStepId( "TextFileInput" ) )
       .thenReturn( FileInputSparkOperation.factory() );
   }
 

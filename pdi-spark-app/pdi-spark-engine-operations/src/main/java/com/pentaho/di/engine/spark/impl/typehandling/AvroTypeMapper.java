@@ -62,8 +62,8 @@ import static org.apache.spark.sql.types.DataTypes.StringType;
  */
 
 /**
- * extending {@link SparkTypeMapper} instead of {@link FormatStructTypeMapper} due to the identically named but
- * different namespace interfaces {@link IFormatInputField} and {@link IFormatOutputField}
+ * extends {@link SparkTypeMapper} and works with the PDI avro-format interfaces {@link IFormatInputField} and
+ * {@link IFormatOutputField}
  * See BACKLOG-44476
  */
 public class AvroTypeMapper extends SparkTypeMapper {

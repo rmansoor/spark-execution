@@ -116,30 +116,21 @@ hadoopConfDir=/etc/hadoop/conf
 # Hadoop user that will run job
 hadoopUser=devuser
 
-# HBase Configuration
-# ----------------------------------------------------------------------------------------------------
-# Location where hbase-site.xml files reside for HBase configuration
-# Defaults to /etc/hbase/conf
-hbaseConfDir=/etc/hbase/conf
-
 # Extra JAR Directory
 # ----------------------------------------------------------------------------------------------------
 # Location of extra jars to be loaded on classpath
-# Example:  Vendor specific jars for HBase or Avro that do not come shipped with Spark or HDFS.
+# Example:  Vendor specific jars (for example Avro) that do not come shipped with Spark or HDFS.
 extraLib=./extra
 
 # Jars can also be loaded via spark.jars.packages
 # Example:
-#spark.jars.packages=org.apache.spark:spark-avro_2.13:4.0.1,org.apache.hbase:hbase-client:1.4.8,org.apache.hbase:hbase-common:1.4.8,org.apache.hbase:hbase-protocol:1.4.8
+#spark.jars.packages=org.apache.spark:spark-avro_2.13:4.0.1
 
 # Comma Separated List of folders from where additional JARs to be loaded for Spark execution
 # These folder paths need to be relative to the PDI data-integration directory.
 additionalJarFolderList=lib,\
 	plugins/spark-execution-plugin,\
-	plugins/pentaho-ee-streaming-amqp-plugin,\
 	plugins/pdi-avro-format-plugin,\
-	plugins/pentaho-streaming-kafka-plugin,\
-	plugins/kinesis,\
 	plugins/meta-inject-plugins,\
 	libswt/linux/x86_64
 
@@ -148,6 +139,29 @@ additionalJarFolderList=lib,\
 # Location of Spark client distribution\
 # SPARK_HOME is expected to be an environment variable set outside of this file. However, it can be set here if needed.
 sparkHome=${SPARK_HOME}
+
+# Databricks workspace profiles
+# ----------------------------------------------------------------------------------------------------
+# Spoon users choose a profile by name. The credential is never written here: secretRef names an environment variable
+# (env:NAME) or a file that holds only the value (file:/path). A literal token, secret or password property stops the
+# daemon at startup. See doc/databricks-profiles.md for the service principal and its least-privilege setup.
+#databricks.profiles.prod.host=https://dbc-12345678-abcd.cloud.databricks.com
+#databricks.profiles.prod.authType=OAUTH_M2M
+#databricks.profiles.prod.clientId=<service principal application ID>
+#databricks.profiles.prod.secretRef=env:DATABRICKS_PROD_CLIENT_SECRET
+# Personal access token fallback (no clientId):
+#databricks.profiles.dev.host=https://dbc-87654321-wxyz.cloud.databricks.com
+#databricks.profiles.dev.authType=PAT
+#databricks.profiles.dev.secretRef=file:/run/secrets/databricks-dev-token
+
+# License activation for Spark drivers and executors
+# ----------------------------------------------------------------------------------------------------
+# An unbound activation, passed to the Spark driver and executors as the HELIX_LICENSE environment variable.
+# The value is hidden in the Spark UI and event logs (spark.redaction.regex), and spark-defaults.conf is made owner-only.
+# Prefer an environment variable here instead of writing the activation into this file:
+#   licenseActivation=${HELIX_LICENSE}
+# On Databricks use a secret reference, for example {{secrets/<scope>/<key>}}, so the value is never in a job definition.
+#licenseActivation=
 
 # Spark Master
 # Location where Spark will run: local / yarn
@@ -196,7 +210,7 @@ sparkAppVerbose=true
 
 # AEL Spark Hive Properties
 # ----------------------------------------------------------------------------------------------------
-# Needs to be set to "hive" when using Hive jdbc and Hive Warehouse connections.
+# Needs to be set to "hive" when using Hive jdbc.
 # Similiar to SparkSesion.builder().enableHiveSupport()
 # If not using Hive, set to "in-memory" (default).
 # For enable Hive support: https://github.com/apache/spark/blob/master/docs/sql-ref-syntax-qry-select-transform.md#description
@@ -213,29 +227,6 @@ sparkAppVerbose=true
 # accomplish by setting the below property.
 #spark.executor.extraClassPath=<Path to the directory containing the hive-site.xml file on the driver> 
 
-
-# AEL Spark Hive Warehouse Connector (HWC) for HDP
-# ----------------------------------------------------------------------------------------------------
-
-# To setup AEL to utilize Hive Warehouse Connector review  
-# https://docs.hortonworks.com/HDPDocuments/HDP3/HDP-3.0.0/integrating-hive/content/hive_configure_a_spark_hive_connection.html
-# and see your version of the Pentaho Help related to "Configuring the AEL
-# daemon for the Hive Warehouse Connector" under the "Setup the Adaptive Executionl Layer (AEL)
-
-# In Ambari, copy the value from Services > Hive > Summary > HIVESERVER2 INTERACTIVE JDBC URL
-#spark.sql.hive.hiveserver2.jdbc.url=<uncomment and place the value here>
-
-# In Ambari, copy the value from Hive > CONFIGS > ADVANCED > General > hive.metastore.uris
-# spark.datasource.hive.warehouse.metastoreUri=<uncomment and place the value here>
-
-# HDFS temp directory for batchwrites to Hive Make the HADOOP User you are using has permissions
-# spark.datasource.hive.warehouse.load.staging.dir=<hadoop directory>
-
-# In Ambari copy the value from Hive > CONFIGS > ADVANCED > Advanced hive-interactive-site > hive.llap.daemon.service.hosts
-# spark.hadoop.hive.llap.daemon.service.hosts=<uncomment and place the value here>
-
-# In Ambari copy the value from Hive > CONFIGS > ADVANCED > Advanced hive-site > hive.zookeeper.quorum
-# spark.hadoop.hive.zookeeper.quorum=<uncomment and place the value here>
 
 # Directory name configurations
 # The metastore and executor archive files will be unpacked on the driver's and executor's

@@ -76,7 +76,7 @@ import java.util.function.Supplier;
 import static org.apache.spark.sql.functions.col;
 import static org.apache.spark.sql.functions.lit;
 
-@SparkOperationMapping( stepIds = { "TextFileInput", "HadoopFileInputPlugin" } )
+@SparkOperationMapping( stepIds = { "TextFileInput" } )
 public class FileInputSparkOperation extends BaseSparkOperation {
   private static final long serialVersionUID = 6935963394687169493L;
   private static final Class<?> PKG = FileInputSparkOperation.class;

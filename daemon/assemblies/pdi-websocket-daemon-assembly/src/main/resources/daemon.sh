@@ -23,10 +23,10 @@
 # FIND JAR DIRECTORY
 # ---------------------------
 # Helper function to validate a jars directory exists and write its wildcard
-# path into the caller's named variable (nameref).
-# Args: $1 = output variable name (nameref), $2 = directory path, $3 = description for messages
+# path into the caller's named variable (printf -v; works on bash 3.2, the macOS default).
+# Args: $1 = output variable name, $2 = directory path, $3 = description for messages
 function find_jar_dir(){
-  local -n _out=$1
+  local _out_name=$1
   local dir_path="$2"
   local dir_description="${3:-$2}"
   local _real_dir
@@ -38,7 +38,7 @@ function find_jar_dir(){
   fi
 
   echo "found jar directory \"${dir_description}\": ${_real_dir}/*" >&2
-  _out="${_real_dir}/*"
+  printf -v "$_out_name" '%s' "${_real_dir}/*"
 }
 
 # FIND JAR
@@ -62,10 +62,10 @@ function find_jar(){
 # FIND AND VALIDATE JAR
 # ---------------------------
 # Helper function to find, display, and validate a jar file exists. Writes
-# the result into the caller's named variable (nameref).
-# Args: $1 = output variable name (nameref), $2 = directory path, $3 = jar name prefix, $4 = jar description (optional, defaults to $3)
+# the result into the caller's named variable (printf -v; works on bash 3.2, the macOS default).
+# Args: $1 = output variable name, $2 = directory path, $3 = jar name prefix, $4 = jar description (optional, defaults to $3)
 function find_and_validate_jar(){
-  local -n _out=$1
+  local _out_name=$1
   local search_dir="$2"
   local name_prefix="$3"
   local jar_description="${4:-$name_prefix}"
@@ -79,16 +79,16 @@ function find_and_validate_jar(){
   fi
 
   echo "found jar \"${jar_description}\": ${_jar_path}" >&2
-  _out="$_jar_path"
+  printf -v "$_out_name" '%s' "$_jar_path"
 }
 
 # FIND ALL AND VALIDATE JARS
 # ---------------------------
 # Helper function to find, display, and validate multiple jar files exist.
-# Writes the colon-separated result into the caller's named variable (nameref).
-# Args: $1 = output variable name (nameref), $2 = directory path, $3 = space-separated list of jar name prefixes
+# Writes the colon-separated result into the caller's named variable (printf -v; works on bash 3.2, the macOS default).
+# Args: $1 = output variable name, $2 = directory path, $3 = space-separated list of jar name prefixes
 function find_all_and_validate_jars(){
-  local -n _out=$1
+  local _out_name=$1
   local search_dir="$2"
   local name_prefixes="$3"
   local _jar_paths=""
@@ -104,7 +104,7 @@ function find_all_and_validate_jars(){
     fi
   done
 
-  _out="$_jar_paths"
+  printf -v "$_out_name" '%s' "$_jar_paths"
 }
 
 # VALIDATE HOME DIRECTORY

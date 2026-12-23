@@ -24,7 +24,6 @@
 package com.pentaho.di.engine.spark.driver.app.builder;
 
 import com.google.common.io.Files;
-import org.pentaho.di.core.Const;
 import org.pentaho.di.i18n.BaseMessages;
 
 import java.io.File;
@@ -40,6 +39,9 @@ public class SparkDriverAssembly {
 
   private static final String INFO_INCLUDE_METASTORE_LOCATION = "INFO.IncludeMetastoreLocation";
   private static final String INFO_INCLUDE_SHARED_OBJECTS_LOCATION = "INFO.IncludeSharedObjectsLocation";
+  private static final String INFO_METASTORE_PACKED = "INFO.MetastorePacked";
+  private static final String ERROR_METASTORE_NOT_FOUND = "ERROR.MetastoreLocationNotFound";
+  private static final String ERROR_SHARED_OBJECTS_NOT_FOUND = "ERROR.SharedObjectsLocationNotFound";
   private static final String PDI_SPARK_EXECUTOR_ZIP = "pdi-spark-executor.zip";
   private static final String PDI_SPARK_METASTORE_ZIP = "pdi-spark-metastore.zip";
   private static final String SCRPT_DAEMON_SH = "spark-execution-daemon/daemon.sh";
@@ -53,6 +55,7 @@ public class SparkDriverAssembly {
   ZipBuilder driverBuilder;
   ZipBuilder executorBuilder;
   ZipBuilder metaStoreBuilder;
+  java.util.List<String> packedMetaStoreEntries = java.util.Collections.emptyList();
   private AppBuilderContext context;
   private Supplier<File> metastoreFileSupplier;
   private Supplier<File> sharedObjectFileSupplier;
@@ -67,25 +70,34 @@ public class SparkDriverAssembly {
   @SuppressWarnings( "java:S106" ) // Need to print to System.out (console) for the CLI user
   public void build() throws IOException {
     File tempDir = Files.createTempDir();
+    // The metastore zip contains only what was passed with --metaStoreLocation and --sharedObjectsLocation.
     File metaStoreLocation = getMetastoreLocation();
     File sharedObjectLocation = getSharedObjectsLocation();
     AppBuilderContext metaStoreContext = new AppBuilderContext();
-    if ( metaStoreLocation.exists() && metaStoreLocation.isDirectory() ) {
+    if ( metaStoreLocation != null ) {
+      if ( !metaStoreLocation.isDirectory() ) {
+        throw new IOException( BaseMessages.getString( PKG, ERROR_METASTORE_NOT_FOUND, metaStoreLocation.getAbsolutePath() ) );
+      }
       System.out.println(
         BaseMessages.getString( PKG, INFO_INCLUDE_METASTORE_LOCATION, metaStoreLocation.getAbsolutePath() ) );
       metaStoreContext.setMetaStoreLocation( metaStoreLocation );
     }
-    if ( sharedObjectLocation.exists() && sharedObjectLocation.isFile() ) {
+    if ( sharedObjectLocation != null ) {
+      if ( !sharedObjectLocation.isFile() ) {
+        throw new IOException(
+          BaseMessages.getString( PKG, ERROR_SHARED_OBJECTS_NOT_FOUND, sharedObjectLocation.getAbsolutePath() ) );
+      }
       System.out.println(
         BaseMessages.getString( PKG, INFO_INCLUDE_SHARED_OBJECTS_LOCATION, sharedObjectLocation.getAbsolutePath() ) );
       metaStoreContext.setSharedObjectsLocation( sharedObjectLocation );
     }
-    if ( metaStoreContext.getMetaStoreLocation() != null || metaStoreContext.getSharedObjectsLocation() != null ) {
-      metaStoreContext.setAssemblyName( PDI_SPARK_METASTORE_ZIP );
-      metaStoreContext.setOutputLocation( tempDir );
-      metaStoreBuilder = new ZipBuilder( metaStoreContext );
-      metaStoreBuilder.compressMetaStore();
-    }
+    metaStoreContext.setAssemblyName( PDI_SPARK_METASTORE_ZIP );
+    metaStoreContext.setOutputLocation( tempDir );
+    metaStoreBuilder = new ZipBuilder( metaStoreContext );
+    packedMetaStoreEntries = metaStoreBuilder.compressMetaStore();
+    System.out.println( BaseMessages.getString( PKG, INFO_METASTORE_PACKED, PDI_SPARK_METASTORE_ZIP,
+      packedMetaStoreEntries.size() ) );
+    packedMetaStoreEntries.forEach( entry -> System.out.println( "  " + entry ) );
 
     AppBuilderContext executorContext = context.copy( PDI_SPARK_EXECUTOR_ZIP );
     executorContext.exclude( EXTRA_EXECUTOR_EXCLUSIONS );
@@ -109,63 +121,18 @@ public class SparkDriverAssembly {
     driverBuilder.compress();
   }
 
-  /**
-   * Provides the default metastore directory location in the user's home directory.
-   *
-   * This method returns a `Supplier<File>` that generates a `File` object pointing to
-   * the default metastore directory. The directory is located at:
-   * `<user_home>/.pentaho`.
-   *
-   * @return A `Supplier<File>` that supplies the default metastore directory location.
-   */
-  protected Supplier<File> getDefaultMetastoreUserHomeDirectory() {
-    return () -> new File( Const.getUserHomeDirectory() + File.separator + ".pentaho" );
-  }
-
-  /**
-   * Retrieves the location of the metastore directory.
-   *
-   * This method checks if the `metastoreFileSupplier` is null or if it provides a null value.
-   * If either condition is true, it initializes the `metastoreFileSupplier` with the default
-   * user home directory for the metastore. The default directory is typically located at:
-   * `<user_home>/.pentaho`.
-   *
-   * @return A `File` object representing the metastore location.
-   */
+  /** @return the metastore folder to include, or null to include none */
   protected File getMetastoreLocation() {
-    if ( metastoreFileSupplier == null  || metastoreFileSupplier.get() == null ) {
-      metastoreFileSupplier = getDefaultMetastoreUserHomeDirectory();
-    }
-    return metastoreFileSupplier.get();
+    return metastoreFileSupplier == null ? null : metastoreFileSupplier.get();
   }
-  /**
-   * Retrieves the location of the shared.xml file.
-   *
-   * This method checks if the `sharedObjectFileSupplier` is null or if it provides a null value.
-   * If either condition is true, it initializes the `sharedObjectFileSupplier` with the default
-   * user home directory for the shared.xml. The default shared.xml is typically located at:
-   * `<user_home>/.kettle`.
-   *
-   * @return A `File` object representing the sharedObjects location.
-   */
+
+  /** @return the shared objects file to include as .kettle/shared.xml, or null to include none */
   protected File getSharedObjectsLocation() {
-    if ( sharedObjectFileSupplier == null  || sharedObjectFileSupplier.get() == null ) {
-      sharedObjectFileSupplier = getDefaultSharedObjectsFile();
-    }
-    return sharedObjectFileSupplier.get();
+    return sharedObjectFileSupplier == null ? null : sharedObjectFileSupplier.get();
   }
 
-  /**
-   * Provides the default shared.xml file location in the user's home directory.
-   *
-   * This method returns a `Supplier<File>` that generates a `File` object pointing to
-   * the default shared.xml file. The file is located at:
-   * `<user_home>/.kettle`.
-   *
-   * @return A `Supplier<File>` that supplies the default shared.xml file location.
-   */
-  protected Supplier<File> getDefaultSharedObjectsFile() {
-    return () -> new File( Const.getUserHomeDirectory() + File.separator + ".kettle" + File.separator + "shared.xml" );
+  /** @return the entries written to the metastore zip by the last {@link #build()} */
+  public java.util.List<String> getPackedMetaStoreEntries() {
+    return packedMetaStoreEntries;
   }
-
 }

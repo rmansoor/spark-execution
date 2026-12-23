@@ -179,9 +179,9 @@ public class FileOutputSparkOperationIntegrationTest extends BaseSparkTest {
       Optional.ofNullable( inputDataCaptor.getValue().join() ) )
       .when( fileOutputSubscriber ).getDatasetInput();
 
-    when( pluginRegistry.getOperationFactoryByStepId( "HadoopFileInputPlugin" ) )
+    when( pluginRegistry.getOperationFactoryByStepId( "TextFileInput" ) )
       .thenReturn( FileInputSparkOperation.factory() );
-    when( pluginRegistry.getOperationFactoryByStepId( "HadoopFileOutputPlugin" ) )
+    when( pluginRegistry.getOperationFactoryByStepId( "TextFileOutput" ) )
       .thenReturn( FileOutputSparkOperation.factory() );
   }
 
@@ -258,7 +258,9 @@ public class FileOutputSparkOperationIntegrationTest extends BaseSparkTest {
 
     Dataset<String> output = sparkSession.read().textFile( cleanPath( getLocalFileOutputPostApply().toString() ) );
 
-    assertEquals( 100L, output.count() );
+    // 99 input lines, no header. Before CWDI-346 the end-of-stream marker was written as an extra empty line (100).
+    assertEquals( 99L, output.count() );
+    assertEquals( 0L, output.collectAsList().stream().filter( row -> row.replace( ",", "" ).isBlank() ).count() );
 
     long caribbean = output.collectAsList().stream().filter( row -> row.contains( "Caribbean small states" ) ).count();
     assertEquals( 52L, caribbean );
@@ -299,7 +301,7 @@ public class FileOutputSparkOperationIntegrationTest extends BaseSparkTest {
   @Test
   public void testFileOut() throws KettlePluginException {
     // this will make the operation look for the plugin and fail
-    when( pluginRegistry.getOperationFactoryByStepId( "HadoopFileOutputPlugin" ) ).thenReturn( null );
+    when( pluginRegistry.getOperationFactoryByStepId( "TextFileOutput" ) ).thenReturn( null );
 
     // Clear separator so we write out fixed file when using binary value data.
     transMeta.setVariable( "separator", "" );
@@ -329,7 +331,7 @@ public class FileOutputSparkOperationIntegrationTest extends BaseSparkTest {
     assertEquals( org.pentaho.di.core.exception.KettlePluginException.class,
       operationEventListener.getThrowable().getCause().getClass() );
     assertTrue(
-      operationEventListener.getThrowable().getCause().getMessage().contains( "HadoopFileOutputPlugin not found" ) );
+      operationEventListener.getThrowable().getCause().getMessage().contains( "TextFileOutput not found" ) );
   }
 
   @Test

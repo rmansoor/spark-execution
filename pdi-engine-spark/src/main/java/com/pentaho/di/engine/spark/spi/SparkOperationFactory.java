@@ -46,6 +46,7 @@ import java.util.stream.Stream;
 public class SparkOperationFactory {
   private final SparkOperationResolver constructor;
   private final ImmutableMap<String, Supplier<ConfigurableFunction>> functionSuppliers;
+  private java.util.function.Predicate<org.pentaho.di.trans.step.StepMeta> supportedSteps = stepMeta -> true;
 
   /**
    * Create a new factory with registered configurable functions
@@ -65,6 +66,23 @@ public class SparkOperationFactory {
       supplier -> supplier.get().getClass().getName(),
       Function.identity()
     ) ) );
+  }
+
+  /**
+   * Limits this factory to the steps it can run natively. A step it does not support (for example a step option
+   * without a Spark equivalent) runs as a generic Kettle step instead.
+   *
+   * @param supportedSteps true for the steps this factory can run
+   * @return this factory
+   */
+  public SparkOperationFactory supporting( java.util.function.Predicate<org.pentaho.di.trans.step.StepMeta> supportedSteps ) {
+    this.supportedSteps = java.util.Objects.requireNonNull( supportedSteps );
+    return this;
+  }
+
+  /** @return true if this factory can run the step natively; all steps unless {@link #supporting} was used */
+  public boolean supports( org.pentaho.di.trans.step.StepMeta stepMeta ) {
+    return supportedSteps.test( stepMeta );
   }
 
   /**

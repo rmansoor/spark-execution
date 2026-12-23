@@ -1,0 +1,35 @@
+# Steps with a native Spark operation. Must match @SparkOperationMapping (checked by SparkAwareStepsConsistencyTest).
+# Native when the step's options allow it; otherwise the step runs generic (SparkOperationFactory.supporting).
+Abort
+AvroInputNew
+AvroOutput
+CsvInput
+Dummy
+FilterRows
+GroupBy
+JavaFilter
+JoinRows
+Mapping
+MappingInput
+MappingOutput
+MemoryGroupBy
+MergeJoin
+MergeRows
+MetaInject
+RecordsFromStream
+RowGenerator
+RowsFromResult
+RowsToResult
+Sequence
+SimpleMapping
+SortRows
+StreamLookup
+SwitchCase
+TableInput
+TableOutput
+TextFileInput
+TextFileOutput
+TransExecutor
+Unique
+UniqueRowsByHashSet
+WriteToLog

@@ -23,61 +23,41 @@
 
 package com.pentaho.di.engine.spark.util;
 
+import com.pentaho.di.engine.spark.capabilities.StepCapabilityRegistry;
+
 import java.util.List;
 
+/**
+ * Answers step questions for the engine and the Spoon canvas. The data lives in
+ * {@link StepCapabilityRegistry}, which the readiness plugin reads too.
+ */
 public class SparkStepsCategory {
 
   private SparkStepsCategory() { }
 
   /**
-   * List of step names that require forced coalescing during Spark execution.
-   * These steps are joined into a single pipe-separated string and passed to the PluginRegistryResolver.
-   * Coalescing ensures that these steps are executed with a single partition in Spark for correct behavior.
+   * Steps that have Spark Native Operations available. These steps work independently and are supported by Spark.
    */
-  public static final List<String> FORCE_COALESCE_STEPS = List.of(
-    "AccessInput", "AccessOutput", "AutoDoc", "BlockUntilStepsFinish", "BlockingStep", "ClosureGenerator",
-    "ConcatFields", "CsvInput", "CubeInput", "CubeOutput", "DataGrid", "Delete", "Denormaliser", "DetectLastRow",
-    "ExcelInput", "ExcelOutput", "FieldsChangeSequence", "FixedInput", "Flattener", "Flatterner", "GetFileNames",
-    "GetFilesRowsCount", "GetRepositoryNames", "GetSubFolders", "GetTableNames", "HL7Input", "InsertUpdate",
-    "JmsInput", "JmsOutput", "JsonInput", "JsonOutput", "LDAPInput", "LDAPOutput", "LDIFInput", "LoadFileInput",
-    "MailInput", "MondrianInput", "MQInput", "MQOutput", "MQTTProducer", "OlapInput", "ParallelGzipCsvInput",
-    "PentahoReportingOutput", "PropertyInput", "PropertyOutput", "PythonExecutor", "RandomCCNumberGenerator",
-    "RandomValue", "RowGenerator", "RssInput", "RssOutput", "S3CSVINPUT", "S3FileOutputPlugin", "SAPINPUT", "SASInput",
-    "SQLFileOutput", "SalesforceDelete", "SalesforceInput", "SalesforceInsert", "SalesforceUpsert", "Sequence",
-    "ShapeFileReader", "SynchronizeAfterMerge", "SystemInfo", "TypeExitExcelWriterStep",
-    "TypeExitGoogleAnalyticsInputStep", "Update", "XBaseInput", "XMLInputStream", "XMLOutput", "YamlInput", "getXMLData"
-  );
+  public static final List<String> SPARK_AWARE_STEPS = StepCapabilityRegistry.getInstance().getNativeSteps();
 
   /**
-   * List of step names that have Spark Native Operations available
-   * These steps work independently and are supported by Spark.
-   */
-  public static final List<String> SPARK_AWARE_STEPS = List.of(
-    "Abort", "AvroInputNew", "AvroOutput", "Dummy", "FilterRows", "GroupBy", "HadoopFileInputPlugin",
-    "HadoopFileOutputPlugin", "JavaFilter", "JoinRows", "KafkaConsumerInput", "KinesisConsumer", "MQTTConsumer",
-    "Mapping", "MappingInput", "MappingOutput", "MemoryGroupBy", "MergeJoin", "MergeRows", "MetaInject", "OrcInput",
-    "OrcOutput", "ParquetInput", "ParquetOutput", "RecordsFromStream", "RowsFromResult", "RowsToResult",
-    "SimpleMapping", "SortRows", "StreamLookup", "SwitchCase", "TableInput", "TableOutput", "TextFileInput",
-    "TextFileOutput", "TransExecutor", "Unique", "UniqueRowsByHashSet", "WriteToLog"
-  );
-
-  /**
-   * Checks if the given step is safe to run in parallel in Spark.
+   * Checks if the given step is safe to run in parallel in Spark. A step is parallel safe when all its
+   * capabilities are {@code ROW_LOCAL} or {@code KEYED}. Steps with no registry entry are {@code ROW_LOCAL}.
    *
-   * @param stepId the step name to check
-   * @return {@code true} if the step does not require forced coalescing and is parallel safe, {@code false} otherwise
+   * @param stepId the step id to check, case-insensitive
+   * @return {@code true} if the step does not require forced coalescing
    */
   public static boolean isParallelSafe( String stepId ) {
-    return FORCE_COALESCE_STEPS.stream().noneMatch( s -> s.equalsIgnoreCase( stepId ) );
+    return StepCapabilityRegistry.getInstance().isParallelSafe( stepId );
   }
 
   /**
    * Checks if the given step is supported by Spark native operations.
    *
-   * @param stepId the step name to check
+   * @param stepId the step id to check, case-insensitive
    * @return {@code true} if the step is Spark aware, {@code false} otherwise
    */
   public static boolean isSparkAware( String stepId ) {
-    return SPARK_AWARE_STEPS.stream().anyMatch( s -> s.equalsIgnoreCase( stepId ) );
+    return StepCapabilityRegistry.getInstance().isNative( stepId );
   }
 }

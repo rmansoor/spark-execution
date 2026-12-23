@@ -45,6 +45,9 @@ public class ArchivesValidator {
     "localMaster.clusterDeployMode.warn.notSupported";
   private static final String ARCHIVE_DIR_NAME_METASTORE_ERROR_MISSING = "archiveDirNameMetastore.error.missing";
   private static final String ARCHIVE_DIR_NAME_EXECUTOR_ERROR_MISSING = "archiveDirExecutor.error.missing";
+  private static final String KUBERNETES_IMAGE_ARCHIVES_NOT_REQUIRED = "archives.info.kubernetesImage";
+  static final String BEAN_KUBERNETES_IMAGE_SPARK_APP = "kubernetesImageSparkApp";
+  private static final String KUBERNETES_MASTER_PREFIX = "k8s://";
   private static final String SPARK_ARCHIVE_DIRECTORY_NANE_DELIMINATOR = "#";
   private static final String SPARK_ARCHIVE_DIRECTORY_NANE_REGEX_END = "(?:[,\\s]|$)";
   private static final String LOCAL_MODE = "local";
@@ -75,7 +78,12 @@ public class ArchivesValidator {
 
       LOG.debug( messages.get( ValidatorHelper.VLD_START_DBG_MSG, messages.get( TEST_MODULE ) ) );
 
-      if ( isLocalMaster( sparkMaster ) && isClientDeployMode( sparkDeployMode ) ) {
+      String imageSparkApp = BeanUtils.getProperty( obj, BEAN_KUBERNETES_IMAGE_SPARK_APP );
+      if ( isKubernetesMaster( sparkMaster ) && imageSparkApp != null && !imageSparkApp.isBlank() ) {
+        // The container image carries PDI, with both assemblies unpacked in the Spark working directory
+        // (assemblies/k8s-image). Nothing has to be shipped with spark.archives.
+        LOG.info( messages.get( KUBERNETES_IMAGE_ARCHIVES_NOT_REQUIRED ) );
+      } else if ( isLocalMaster( sparkMaster ) && isClientDeployMode( sparkDeployMode ) ) {
         warnDirNameExecutor( messages );
         warnDirNameMetastore( messages );
       } else if ( isLocalMaster( sparkMaster ) && isClusterDeployMode( sparkDeployMode ) ) {
@@ -124,6 +132,16 @@ public class ArchivesValidator {
    */
   protected static void warnLocalMasterClusterDeployMode( MessageLoader messages ) {
     LOG.warn( messages.get( LOCAL_MASTER_CLUSTER_DEPLOY_MODE_COMBINATION_NOT_SUPPORTED ) );
+  }
+
+  /**
+   * Checks if the Spark master is a Kubernetes cluster.
+   *
+   * @param master The Spark master string.
+   * @return true for {@code k8s://...}
+   */
+  protected static boolean isKubernetesMaster( String master ) {
+    return master != null && master.startsWith( KUBERNETES_MASTER_PREFIX );
   }
 
   /**

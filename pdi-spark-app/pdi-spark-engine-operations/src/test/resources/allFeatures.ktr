@@ -467,7 +467,7 @@
   </order>
   <step>
     <name>FileIn</name>
-    <type>HadoopFileInputPlugin</type>
+    <type>TextFileInput</type>
     <description />
     <distribute>N</distribute>
     <custom_distribution />
@@ -647,7 +647,7 @@
   </step>
   <step>
     <name>FileOut</name>
-    <type>HadoopFileOutputPlugin</type>
+    <type>TextFileOutput</type>
     <description />
     <distribute>Y</distribute>
     <custom_distribution />

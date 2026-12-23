@@ -400,10 +400,8 @@ public class TransWebSocketEngineAdapter extends Trans {
   }
 
   private boolean stepHasDependency( StepMetaDataCombi combi, StepMetaInterface smi, String path ) {
-    return smi.getResourceDependencies( transMeta, combi.stepMeta ).stream()
-      .flatMap( resourceReference -> resourceReference.getEntries().stream() )
-      .filter( entry -> ResourceEntry.ResourceType.ACTIONFILE.equals( entry.getResourcetype() ) )
-      .anyMatch( entry -> entry.getResource().equals( path ) );
+    return com.pentaho.di.engine.spark.trans.adapters.SubTransformationReferences.of( transMeta, combi.stepMeta )
+      .stream().anyMatch( entry -> entry.getResource().equals( path ) );
   }
 
   @Override public void startThreads() throws KettleException {

@@ -83,10 +83,6 @@ import static org.mockito.Mockito.validateMockitoUsage;
  */
 @RunWith( MockitoJUnitRunner.Silent.class )
 public abstract class BaseSparkTest {
-  private static final String HADOOP_FILE_INPUT_PLUGIN = "HadoopFileInputPlugin";
-  private static final String TEXT_FILE_INPUT_PLUGIN = "TextFileInput";
-  private static final String HADOOP_FILE_OUTPUT_PLUGIN = "HadoopFileOutputPlugin";
-  private static final String TEXT_FILE_OUTPUT_PLUGIN = "TextFileOutput";
   protected JavaSparkContext javaSparkContext;
   protected SparkSession sparkSession;
 
@@ -105,8 +101,6 @@ public abstract class BaseSparkTest {
 
   @Before public void before() throws Exception {
     KettleEnvironment.init();
-    Util.overridePlugin( HADOOP_FILE_INPUT_PLUGIN, TEXT_FILE_INPUT_PLUGIN );
-    Util.overridePlugin( HADOOP_FILE_OUTPUT_PLUGIN, TEXT_FILE_OUTPUT_PLUGIN );
 
     MockitoAnnotations.initMocks( this );
     sparkSession = PdiSparkEngineOpsTestUtil.configureWithDefaults( SparkSession.builder() )
