@@ -71,3 +71,20 @@ point digits (different summation order).
 
 Run it with `RD=... E2E_DIR=... [ROWS=1000000] tools/k8s-e2e/realdata/bench.sh` after `setup.sh` (cluster mode),
 `configure.sh` and `make-ktrs.py`.
+
+### 10 GB, native path only (2026-12-23)
+
+`COPIES=20 VARIANTS=native bench.sh` reads a folder with 20 hard links to each of the three monthly files: 60 files,
+10.1 GB, 191,095,140 rows, with no extra disk used. Only the native operation reads a folder (Spark reads every file
+in it); the Kettle step needs one file, and the generic path already fails at 3.6 million rows. Same cluster as above.
+
+| Rows | Size | Path | Result | Wall time | Driver peak heap |
+|---|---|---|---|---|---|
+| 191,095,140 | 10.1 GB | native | done | 3,031 s (79 read tasks on 2 x 1 core) | 340 MB |
+
+The trip counts per payment type are exactly 20 times the counts awk computes over the three files with the same
+filter, and the fare sums match to the last digit awk prints. The driver heap is the same as for 1 million rows.
+The time is bound by the 2 executor cores on one laptop; it is not a throughput figure for a real cluster.
+
+`driver.session.timeout` is 3m in `daemon-k8s-cluster.properties`. The default of 30s expired before the driver pod
+had started on a busy laptop. Before the daemon fix in the same commit, Pan then exited 0 although nothing ran.

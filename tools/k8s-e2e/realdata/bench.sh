@@ -20,20 +20,34 @@ spark.kubernetes.executor.volumes.hostPath.out.options.path=/e2e-output
 CONF
 mkdir -p "$E/output/events" "$E/output/data" && chmod 777 "$E/output/events" "$E/output/data"
 # ROWS: number of trips to read (default: all of March 2024, 3,582,607)
+# COPIES=n: read a folder with n hard links to each of the Jan-Mar 2024 files instead (about 0.5 GB per copy, no
+# extra disk). Only the native step reads a folder, so use it with VARIANTS=native.
 SRC="$RD/upload/trips-2024-03.csv"
-NAME="trips-2024-03${ROWS:+-$ROWS}.csv"
-[ -s "$E/output/data/$NAME" ] || { if [ -n "${ROWS:-}" ]; then head -n $(( ROWS + 1 )) "$SRC"; else cat "$SRC"; fi; } > "$E/output/data/$NAME"
+if [ -n "${COPIES:-}" ]; then
+  NAME="trips-x$COPIES"
+  mkdir -p "$E/output/data/$NAME"
+  for m in 01 02 03; do for i in $(seq 1 "$COPIES"); do
+    [ -e "$E/output/data/$NAME/trips-2024-$m-$i.csv" ] || ln "$RD/upload/trips-2024-$m.csv" "$E/output/data/$NAME/trips-2024-$m-$i.csv"
+  done; done
+  echo "input: $NAME, $(du -shL "$E/output/data/$NAME" | cut -f1), $(( ( $(cat "$RD"/upload/trips-2024-0[1-3].csv | wc -l) - 3 ) * COPIES )) rows"
+else
+  NAME="trips-2024-03${ROWS:+-$ROWS}.csv"
+  [ -s "$E/output/data/$NAME" ] || { if [ -n "${ROWS:-}" ]; then head -n $(( ROWS + 1 )) "$SRC"; else cat "$SRC"; fi; } > "$E/output/data/$NAME"
+  echo "input: $NAME, $(( $(wc -l < "$E/output/data/$NAME") - 1 )) rows"
+fi
 P="$E/kettle-home/.kettle/kettle.properties"
 sed -i.bak '/^CSV_TRIPS=/d' "$P" && rm -f "$P.bak"
 echo "CSV_TRIPS=/e2e-output/data/$NAME" >> "$P"
-echo "input: $NAME, $(( $(wc -l < "$E/output/data/$NAME") - 1 )) rows"
-for variant in native generic; do
+for variant in ${VARIANTS:-native generic}; do
   before=$(ls "$E/output/events" | sort)
   S=$(date +%s)
   "$HERE/../run.sh" "$RD/ktr/taxi-csv-$variant.ktr" > "$E/bench-$variant.out" 2>&1
   rc=$(grep -o 'pan exit code: [0-9]*' "$E/bench-$variant.out" | grep -o '[0-9]*$')
+  # Pan can exit 0 when the daemon ends the run (for example when the driver never connects)
+  grep -q -E 'Finalizing execution: .*(Expired|Error|Fail)' "$E/pan.log" && rc="$rc, FAILED: $(grep -o 'Finalizing execution: .*' "$E/pan.log" | tail -1)"
   wall=$(( $(date +%s) - S ))
   log=$(comm -13 <(echo "$before") <(ls "$E/output/events" | sort) | tail -1)
+  [ -n "$log" ] || { echo "$variant: pan exit $rc, wall ${wall}s, no new event log"; continue; }
   heap=$(grep -rh '"Executor ID":"driver"' "$E/output/events/$log" 2>/dev/null | grep '"Executor Metrics"'  | grep -o '"JVMHeapMemory":[0-9]*' \
     | cut -d: -f2 | sort -n | tail -1)
   echo "$variant: pan exit $rc, wall ${wall}s, driver peak heap $(( ${heap:-0} / 1048576 )) MB (event log $log)"
