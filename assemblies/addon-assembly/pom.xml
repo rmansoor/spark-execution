@@ -30,6 +30,18 @@
     </dependency>
     <dependency>
       <groupId>com.pentaho.di.engine.spark</groupId>
+      <artifactId>pdi-lakehouse-steps</artifactId>
+      <version>${pdi.version}</version>
+      <type>zip</type>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>com.pentaho.di.engine.spark</groupId>
       <artifactId>pdi-websocket-daemon-assembly</artifactId>
       <version>${pdi.version}</version>
       <type>zip</type>

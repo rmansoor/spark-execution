@@ -85,10 +85,20 @@ public class StepCapabilityRegistryTest {
 
   @Test
   public void nativeStepsListed() {
-    assertEquals( 33, registry.getNativeSteps().size() );
+    assertEquals( 37, registry.getNativeSteps().size() );
     assertTrue( registry.isNative( "filterrows" ) );
-    assertFalse( registry.isNative( "JsonInput" ) );
+    assertFalse( registry.isNative( "XMLInputStream" ) );
     assertFalse( registry.isNative( null ) );
+  }
+
+  @Test
+  public void sparkOnlyStepsListed() {
+    assertTrue( registry.isSparkOnly( "deltatableinput" ) );
+    assertTrue( registry.isSparkOnly( "DeltaTableOutput" ) );
+    assertFalse( registry.isSparkOnly( "CsvInput" ) );
+    assertFalse( registry.isSparkOnly( null ) );
+    // a Spark-only step must have a native operation, or no engine could run it
+    registry.getSparkOnlySteps().forEach( id -> assertTrue( id, registry.isNative( id ) ) );
   }
 
   @Test

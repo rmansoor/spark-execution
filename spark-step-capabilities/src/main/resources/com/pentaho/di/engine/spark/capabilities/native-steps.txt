@@ -4,11 +4,15 @@ Abort
 AvroInputNew
 AvroOutput
 CsvInput
+DeltaTableInput
+DeltaTableOutput
 Dummy
+ExcelInput
 FilterRows
 GroupBy
 JavaFilter
 JoinRows
+JsonInput
 Mapping
 MappingInput
 MappingOutput

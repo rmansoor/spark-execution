@@ -808,9 +808,11 @@ public class RequestServerEndpoint {
       try {
         if ( !driverSessionEstablishedSignal
           .await( ValidatorHelper.getTimeAsMs( config.getDriverSessionTimeout() ), TimeUnit.MILLISECONDS ) ) {
-          // driver session wasn't established let's warn the client
+          // driver session wasn't established: the run never started, so tell the client it failed (Pan and
+          // Kitchen exit with an error instead of reporting success)
           LOG.atWarn().log( MESSAGE_LOADER.get( DRV_STB_TOUT_EXP, config.getDriverSessionTimeout(), session.getId() ) );
-          session.getBasicRemote().sendObject( new StopMessage( MESSAGE_LOADER.get( DRIVER_SESSION_TIMEOUT ) ) );
+          session.getBasicRemote()
+            .sendObject( new StopMessage( MESSAGE_LOADER.get( DRIVER_SESSION_TIMEOUT ), Status.FAILED ) );
           stopAlreadySentToClient( session, true );
         } else {
           LOG.atDebug().log( MESSAGE_LOADER.get( DRV_STB_CON_ET, config.getDriverSessionTimeout() ) );

@@ -36,6 +36,8 @@
     <hamcrest.version>1.3</hamcrest.version>
     <java-hamcrest.version>2.0.0.0</java-hamcrest.version>
     <spark.version>4.0.1</spark.version>
+    <!-- Delta Lake for Spark 4.0 (provided: built into Databricks, added to the image elsewhere) -->
+    <delta.version>4.0.1</delta.version>
     <!-- hadoop-version driven by spark.version -->
     <hadoop.version>3.4.1</hadoop.version>
     <rxjava.version>2.2.3</rxjava.version>
@@ -237,6 +239,7 @@
   <modules>
     <module>spark-step-capabilities</module>
     <module>core</module>
+    <module>lakehouse-steps</module>
     <module>pdi-engine-spark</module>
     <module>pdi-spark-app</module>
     <module>daemon</module>

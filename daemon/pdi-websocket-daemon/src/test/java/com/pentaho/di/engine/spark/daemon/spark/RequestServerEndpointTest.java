@@ -954,5 +954,20 @@ public class RequestServerEndpointTest {
     requestServerEndpoint.onMessage( event, session );
     verify( remote ).sendObject( event );
   }
-}
 
+  /** A driver that never connects means the run never started: the client must get a failed stop, not a success. */
+  @Test
+  public void testDriverSessionTimeout_SendsFailedStopToClient() throws Exception {
+    when( config.getDriverSessionTimeout() ).thenReturn( "10ms" );
+    RemoteEndpoint.Basic remote = mock( RemoteEndpoint.Basic.class );
+    when( session.getBasicRemote() ).thenReturn( remote );
+    java.lang.reflect.Method monitor = RequestServerEndpoint.class.getDeclaredMethod( "startDriverSessionMonitor",
+      Session.class, java.util.concurrent.CountDownLatch.class );
+    monitor.setAccessible( true );
+    monitor.invoke( requestServerEndpoint, session, new java.util.concurrent.CountDownLatch( 1 ) );
+    org.mockito.ArgumentCaptor<Object> sent = org.mockito.ArgumentCaptor.forClass( Object.class );
+    verify( remote, org.mockito.Mockito.timeout( 5000 ) ).sendObject( sent.capture() );
+    assertTrue( sent.getValue() instanceof StopMessage );
+    assertTrue( ( (StopMessage) sent.getValue() ).operationFailed() );
+  }
+}
