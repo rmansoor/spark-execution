@@ -97,6 +97,12 @@ public class PluginRegistryResolver implements SparkOperationResolver {
       throw e;
     }
 
+    if ( sparkOperationFactory != null && !sparkOperationFactory.supports( stepMeta ) ) {
+      logChannel.logBasic( "Step " + stepMeta.getName() + " uses options the native Spark operation does not support;"
+        + " it runs as a generic Kettle step" );
+      sparkOperationFactory = null;
+    }
+
     SparkOperation sparkOperation;
     if ( sparkOperationFactory != null ) {
       //Throw error if constructor logic fails

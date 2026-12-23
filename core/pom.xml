@@ -21,6 +21,11 @@
 
   <dependencies>
     <dependency>
+      <groupId>com.pentaho.di.engine.spark</groupId>
+      <artifactId>spark-step-capabilities</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>pentaho-kettle</groupId>
       <artifactId>kettle-engine</artifactId>
       <version>${pdi.version}</version>

@@ -247,6 +247,28 @@ public class KubernetesSparkResourceManagerServiceTest {
   // =========================================================================
 
   @Test
+  public void enrichSparkProperties_setsAWritableKettleHomeForPods() {
+    Map<String, String> props = new HashMap<>();
+
+    service.enrichSparkProperties( props, REQUEST_ID );
+
+    assertEquals( "/tmp", props.get( "spark.executorEnv.KETTLE_HOME" ) );
+    assertEquals( "/tmp", props.get( "spark.kubernetes.driverEnv.KETTLE_HOME" ) );
+  }
+
+  @Test
+  public void enrichSparkProperties_keepsAKettleHomeSetByTheUser() {
+    Map<String, String> props = new HashMap<>();
+    props.put( "spark.executorEnv.KETTLE_HOME", "/data/kettle" );
+    props.put( "spark.kubernetes.driverEnv.KETTLE_HOME", "/data/kettle-driver" );
+
+    service.enrichSparkProperties( props, REQUEST_ID );
+
+    assertEquals( "/data/kettle", props.get( "spark.executorEnv.KETTLE_HOME" ) );
+    assertEquals( "/data/kettle-driver", props.get( "spark.kubernetes.driverEnv.KETTLE_HOME" ) );
+  }
+
+  @Test
   public void enrichSparkProperties_addsDriverLabel() {
     Map<String, String> props = new HashMap<>();
 
@@ -274,8 +296,10 @@ public class KubernetesSparkResourceManagerServiceTest {
 
     service.enrichSparkProperties( props, REQUEST_ID );
 
-    assertEquals( 2, props.size() );
-    props.values().forEach( v -> assertEquals( REQUEST_ID, v ) );
+    // two request-id labels plus the two KETTLE_HOME defaults
+    assertEquals( 4, props.size() );
+    props.entrySet().stream().filter( e -> e.getKey().contains( ".label." ) )
+      .forEach( e -> assertEquals( REQUEST_ID, e.getValue() ) );
   }
 
   @Test

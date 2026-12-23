@@ -58,9 +58,6 @@ public class ApplicationProperties {
   @Value( "${hadoopConfDir}" )
   private String hadoopConfDir;
 
-  @Value( "${hbaseConfDir:#{\"/etc/hbase/conf\"}}" )
-  private String hbaseConfDir;
-
   @Value( "${sparkHome}" )
   private String sparkHome;
 
@@ -72,6 +69,13 @@ public class ApplicationProperties {
 
   @Value( "${hadoopUser}" )
   private String hadoopUser;
+
+  /**
+   * The unbound activation the daemon hands to Spark drivers and executors (CWDI-271). It can be the activation
+   * text or, on Databricks, a secret reference such as {@code {{secrets/scope/key}}}. Never logged.
+   */
+  @Value( "${licenseActivation:#{null}}" )
+  private String licenseActivation;
 
   @Value( "${sparkApp}" )
   private String sparkApp;
@@ -115,6 +119,21 @@ public class ApplicationProperties {
 
   @Value( "${archiveDirNameMetastore:#{null}}" )
   private String archiveDirNameMetastore;
+
+  /**
+   * Jar name prefixes in the PDI {@code lib} folder that must come before Spark's own copy on the driver class path
+   * (client mode). PDI 11.1 needs commons-lang3 3.18; Spark 4.0.1 ships 3.17. Empty turns this off.
+   */
+  @Value( "${classPathFirstJars:commons-lang3-}" )
+  private String classPathFirstJars;
+
+  /**
+   * The data-integration folder inside the Kubernetes container image (cluster mode). When set, files under
+   * {@code sparkApp} in spark.jars and spark.files are passed as {@code local://} paths in the image, so nothing is
+   * uploaded at submit time.
+   */
+  @Value( "${kubernetesImageSparkApp:#{null}}" )
+  private String kubernetesImageSparkApp;
 
   @Value( "${archiveDirNameExecutor:#{null}}" )
   private String archiveDirNameExecutor;
@@ -280,6 +299,10 @@ public class ApplicationProperties {
     return sparkHome;
   }
 
+  public String getLicenseActivation() {
+    return licenseActivation;
+  }
+
   public String getHadoopUser() {
     return hadoopUser;
   }
@@ -366,6 +389,18 @@ public class ApplicationProperties {
 
   public void setArchiveDirNameMetastore( String archiveDirNameMetastore ) {
     this.archiveDirNameMetastore = archiveDirNameMetastore;
+  }
+
+  public String getClassPathFirstJars() {
+    return classPathFirstJars;
+  }
+
+  public String getKubernetesImageSparkApp() {
+    return kubernetesImageSparkApp;
+  }
+
+  public void setKubernetesImageSparkApp( String kubernetesImageSparkApp ) {
+    this.kubernetesImageSparkApp = kubernetesImageSparkApp;
   }
 
   public String getArchiveDirNameExecutor() {
@@ -464,10 +499,6 @@ public class ApplicationProperties {
     this.additionalJarFolderList = additionalJarFolderList;
   }
 
-  public String getHbaseConfDir() {
-    return hbaseConfDir;
-  }
-
   public boolean isStepTuningOverrideForceCoalesceList() {
     return stepTuningOverrideForceCoalesceList;
   }
@@ -562,10 +593,6 @@ public class ApplicationProperties {
 
   public void setHadoopConfDir( String hadoopConfDir ) {
     this.hadoopConfDir = hadoopConfDir;
-  }
-
-  public void setHbaseConfDir( String hbaseConfDir ) {
-    this.hbaseConfDir = hbaseConfDir;
   }
 
   public void setHttpPort( int httpPort ) {

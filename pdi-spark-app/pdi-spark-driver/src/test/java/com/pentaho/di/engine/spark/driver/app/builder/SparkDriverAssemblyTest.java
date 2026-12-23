@@ -23,149 +23,100 @@
 
 package com.pentaho.di.engine.spark.driver.app.builder;
 
-import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnitRunner;
-import org.pentaho.di.core.Const;
+import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
-import java.util.function.Supplier;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Collections;
+import java.util.List;
+import java.util.zip.ZipFile;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Mockito.when;
 
-@RunWith( MockitoJUnitRunner.class )
+/**
+ * The metastore zip contains only what is passed with --metaStoreLocation and --sharedObjectsLocation.
+ */
 public class SparkDriverAssemblyTest {
 
-  @Mock
-  private AppBuilderContext mockContext;
+  @Rule
+  public TemporaryFolder tmp = new TemporaryFolder();
 
-  @Mock
-  private Supplier<File> mockMetastoreFileSupplier;
-
-  @Mock
-  private Supplier<File> mockSharedObjectFileSupplier;
-
-  @Mock
-  private File mockMetastoreFile;
-
-  private SparkDriverAssembly sparkDriverAssembly;
-
-  @Before
-  public void setUp() {
-    sparkDriverAssembly = new SparkDriverAssembly( mockContext, mockMetastoreFileSupplier, mockSharedObjectFileSupplier );
+  @Test
+  public void withoutOptionsNothingIsSelected() {
+    SparkDriverAssembly assembly = new SparkDriverAssembly( new AppBuilderContext(), () -> null, () -> null );
+    assertNull( assembly.getMetastoreLocation() );
+    assertNull( assembly.getSharedObjectsLocation() );
+    SparkDriverAssembly noSuppliers = new SparkDriverAssembly( new AppBuilderContext(), null, null );
+    assertNull( noSuppliers.getMetastoreLocation() );
+    assertNull( noSuppliers.getSharedObjectsLocation() );
   }
 
   @Test
-  public void testGetDefaultMetastoreUserHomeDirectory_ReturnsCorrectPath() {
-    Supplier<File> supplier = sparkDriverAssembly.getDefaultMetastoreUserHomeDirectory();
-    File result = supplier.get();
-
-    assertNotNull( "Supplier should not be null", supplier );
-    assertNotNull( "Result file should not be null", result );
-
-    String expectedPath = Const.getUserHomeDirectory() + File.separator + ".pentaho";
-    assertEquals( "Path should match expected metastore location", expectedPath, result.getAbsolutePath() );
-    assertTrue( "Path should end with .pentaho", result.getAbsolutePath().endsWith( ".pentaho" ) );
+  public void givenLocationsAreUsed() throws IOException {
+    File meta = tmp.newFolder( "my-meta" );
+    File shared = tmp.newFile( "conn.xml" );
+    SparkDriverAssembly assembly = new SparkDriverAssembly( new AppBuilderContext(), () -> meta, () -> shared );
+    assertSame( meta, assembly.getMetastoreLocation() );
+    assertSame( shared, assembly.getSharedObjectsLocation() );
   }
 
   @Test
-  public void testGetMetastoreLocation_WithValidSupplier() {
-    when( mockMetastoreFileSupplier.get() ).thenReturn( mockMetastoreFile );
-    File result = sparkDriverAssembly.getMetastoreLocation();
-
-    assertSame( "Should return the file from the supplier", mockMetastoreFile, result );
+  public void withoutOptionsTheMetastoreZipHoldsOnlyAnEmptyMetastore() throws IOException {
+    assertEquals( Collections.singletonList( ".pentaho/" ), build( null, null ) );
   }
 
   @Test
-  public void testGetMetastoreLocation_WithNullSupplier() {
-    SparkDriverAssembly assemblyWithNullSupplier = new SparkDriverAssembly( mockContext, null, null );
-    File result = assemblyWithNullSupplier.getMetastoreLocation();
+  public void givenMetastoreAndSharedObjectsArePackedUnderFixedNames() throws IOException {
+    File meta = tmp.newFolder( "custom-name" );
+    File runConfigs = new File( meta, "metastore/pentaho/Run" );
+    assertTrue( runConfigs.mkdirs() );
+    Files.writeString( new File( runConfigs, "a.xml" ).toPath(), "<a/>" );
+    File shared = tmp.newFile( "somewhere-shared.xml" );
+    Files.writeString( shared.toPath(), "<sharedobjects/>", StandardCharsets.UTF_8 );
 
-    assertNotNull( "Result should not be null", result );
-    String expectedPath = Const.getUserHomeDirectory() + File.separator + ".pentaho";
-    assertEquals( "Should return default metastore location", expectedPath, result.getAbsolutePath() );
+    List<String> entries = build( meta, shared );
+
+    assertEquals( List.of( ".pentaho/", ".pentaho/metastore/pentaho/Run/a.xml", ".kettle/shared.xml" ), entries );
   }
 
   @Test
-  public void testGetMetastoreLocation_WithSupplierReturningNull() {
-    when( mockMetastoreFileSupplier.get() ).thenReturn( null );
-    File result = sparkDriverAssembly.getMetastoreLocation();
-
-    assertNotNull( "Result should not be null", result );
-    String expectedPath = Const.getUserHomeDirectory() + File.separator + ".pentaho";
-    assertEquals( "Should return default metastore location when supplier returns null",
-      expectedPath, result.getAbsolutePath() );
+  public void aMissingGivenLocationFails() {
+    File missing = new File( tmp.getRoot(), "nope" );
+    assertThrows( IOException.class, () -> build( missing, null ) );
+    assertThrows( IOException.class, () -> build( null, missing ) );
   }
 
-  @Test
-  public void testGetDefaultMetastoreUserHomeDirectory_CreatesValidPath() {
-    Supplier<File> supplier = sparkDriverAssembly.getDefaultMetastoreUserHomeDirectory();
-    File result = supplier.get();
-
-    assertNotNull( "File should not be null", result );
-    assertTrue( "Path should be absolute", result.isAbsolute() );
-    assertEquals( "Parent should be user home directory",
-      Const.getUserHomeDirectory(), result.getParent() );
-    assertEquals( "Directory name should be .pentaho", ".pentaho", result.getName() );
-  }
-
-
-  @Test
-  public void testGetDefaultSharedObjectsLocation_ReturnsCorrectPath() {
-    Supplier<File> supplier = sparkDriverAssembly.getDefaultSharedObjectsFile();
-    File result = supplier.get();
-
-    assertNotNull( "Supplier should not be null", supplier );
-    assertNotNull( "Result file should not be null", result );
-
-    String expectedPath = Const.getUserHomeDirectory() + File.separator + ".kettle" + File.separator + "shared.xml";
-    assertEquals( "Path should match expected shared object location", expectedPath, result.getAbsolutePath() );
-    assertTrue( "Path should end with shared.xml", result.getAbsolutePath().endsWith( "shared.xml" ) );
-  }
-
-  @Test
-  public void testGetSharedObjectsLocation_WithValidSupplier() {
-    when( mockSharedObjectFileSupplier.get() ).thenReturn( mockMetastoreFile );
-    File result = sparkDriverAssembly.getSharedObjectsLocation();
-
-    assertSame( "Should return the file from the supplier", mockMetastoreFile, result );
-  }
-
-  @Test
-  public void testGetSharedObjectsLocation_WithNullSupplier() {
-    SparkDriverAssembly assemblyWithNullSupplier = new SparkDriverAssembly( mockContext, null, null );
-    File result = assemblyWithNullSupplier.getSharedObjectsLocation();
-
-    assertNotNull( "Result should not be null", result );
-    String expectedPath = Const.getUserHomeDirectory() + File.separator + ".kettle" + File.separator + "shared.xml";
-    assertEquals( "Should return default shared objects location", expectedPath, result.getAbsolutePath() );
-  }
-
-  @Test
-  public void testGetSharedObjectsLocation_WithSupplierReturningNull() {
-    when( mockSharedObjectFileSupplier.get() ).thenReturn( null );
-    File result = sparkDriverAssembly.getSharedObjectsLocation();
-
-    assertNotNull( "Result should not be null", result );
-    String expectedPath = Const.getUserHomeDirectory() + File.separator + ".kettle" + File.separator + "shared.xml";
-    assertEquals( "Should return default shared objects location when supplier returns null",
-      expectedPath, result.getAbsolutePath() );
-  }
-
-  @Test
-  public void testGetDefaultSharedObjectsLocation_CreatesValidPath() {
-    Supplier<File> supplier = sparkDriverAssembly.getDefaultSharedObjectsFile();
-    File result = supplier.get();
-
-    assertNotNull( "File should not be null", result );
-    assertTrue( "Path should be absolute", result.isAbsolute() );
-    assertEquals( "Parent should be .kettle directory",
-      Const.getUserHomeDirectory() + File.separator + ".kettle", result.getParent() );
+  /** Builds the assembly from a minimal data-integration folder and returns the metastore zip's entries. */
+  private List<String> build( File meta, File shared ) throws IOException {
+    File di = new File( tmp.getRoot(), "pdi-" + System.nanoTime() + "/data-integration" );
+    assertTrue( new File( di, "lib" ).mkdirs() );
+    Files.writeString( new File( di, "lib/x.jar" ).toPath(), "x" );
+    File out = tmp.newFolder();
+    AppBuilderContext context = new AppBuilderContext();
+    context.setPdiLocation( di );
+    context.setOutputLocation( out );
+    SparkDriverAssembly assembly = new SparkDriverAssembly( context, () -> meta, () -> shared );
+    assembly.build();
+    List<String> packed = assembly.getPackedMetaStoreEntries();
+    // the driver zip carries the same metastore zip
+    try ( ZipFile driver = new ZipFile( new File( out, AppBuilderContext.DEFAULT_ASSEMBLY_NAME ) ) ) {
+      assertTrue( driver.getEntry( "pdi-spark-metastore.zip" ) != null );
+      File metaZip = new File( out, "m.zip" );
+      Files.copy( driver.getInputStream( driver.getEntry( "pdi-spark-metastore.zip" ) ), metaZip.toPath() );
+      try ( ZipFile zip = new ZipFile( metaZip ) ) {
+        List<String> names = Collections.list( zip.entries() ).stream().map( e -> e.getName() )
+          .collect( java.util.stream.Collectors.toList() );
+        assertEquals( packed, names );
+      }
+    }
+    return packed;
   }
 }

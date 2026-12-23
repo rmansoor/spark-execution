@@ -50,6 +50,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -94,6 +95,7 @@ public class PluginRegistryResolverTest extends BaseSparkTest {
     String filterRowsStepId = "FilterRows";
     when( sparkOperationMappingPluginType.getOperationFactoryByStepId( filterRowsStepId ) )
       .thenReturn( filterSparkOperationFactory );
+    when( filterSparkOperationFactory.supports( any() ) ).thenReturn( true );
     SparkOperation sparkOp =
       resolver.resolve( operation, transformation, stepMeta, javaSparkContext, executionContext );
     assertSame( sparkOp, filterSparkOp );
@@ -117,6 +119,22 @@ public class PluginRegistryResolverTest extends BaseSparkTest {
       startsWith( "Selected the DataGrid step to run" ) );
     verify( logChannel ).logBasic( warningMessage );
     verify( websocketLogger ).basic( warningMessage );
+  }
+
+  @Test public void testAFactoryThatDeclinesTheStepGivesTheGenericOperation() throws Exception {
+    String id = "Data Grid";
+    operation =
+      new org.pentaho.di.engine.model.Operation( id, (org.pentaho.di.engine.model.Transformation) transformation );
+    stepMeta = transMeta.findStep( operation.getId() );
+    com.pentaho.di.engine.spark.spi.SparkOperationFactory declining =
+      new com.pentaho.di.engine.spark.spi.SparkOperationFactory( ( o, t, s, c, e ) -> filterSparkOp )
+        .supporting( s -> false );
+    when( sparkOperationMappingPluginType.getOperationFactoryByStepId( "DataGrid" ) ).thenReturn( declining );
+
+    SparkOperation sparkOp = resolver.resolve( operation, transformation, stepMeta, javaSparkContext, executionContext );
+
+    assertTrue( sparkOp instanceof GenericSparkOperation );
+    verify( logChannel ).logBasic( startsWith( "Step Data Grid uses options the native Spark operation does not support" ) );
   }
 
   @Test

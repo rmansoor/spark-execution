@@ -518,7 +518,7 @@
   </order>
   <step>
     <name>FileIn</name>
-    <type>HadoopFileInputPlugin</type>
+    <type>TextFileInput</type>
     <description/>
     <distribute>N</distribute>
     <custom_distribution/>

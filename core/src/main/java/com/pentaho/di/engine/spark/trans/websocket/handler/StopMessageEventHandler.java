@@ -61,6 +61,9 @@ public class StopMessageEventHandler implements MessageEventHandler {
     if ( stopMessage.operationFailed() ) {
       log.logError( "Could not verify termination status: " + stopMessage.getReasonPhrase() );
       log.logError( "Please check with cluster administrator." );
+      // count it, so a run that failed outside any step (for example Spark could not start) is not reported as a
+      // success by Pan and Kitchen
+      errors.incrementAndGet();
     } else if ( stopMessage.sessionWasKilled() ) {
       log.logError( "Finalizing execution: " + stopMessage.getReasonPhrase() );
       errors.incrementAndGet();

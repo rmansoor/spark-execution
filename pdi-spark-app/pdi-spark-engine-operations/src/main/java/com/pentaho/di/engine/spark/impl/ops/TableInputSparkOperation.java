@@ -31,7 +31,6 @@ import com.pentaho.di.engine.spark.api.Subscriber;
 import com.pentaho.di.engine.spark.impl.accumulators.MetricsAccumulator;
 import com.pentaho.di.engine.spark.impl.events.OperationErrorEvent;
 import com.pentaho.di.engine.spark.impl.functions.FileInputConverterFunction;
-import com.pentaho.di.engine.spark.impl.ops.util.HiveWarehouseConnectorHelper;
 import com.pentaho.di.engine.spark.spi.SparkOperationFactory;
 import com.pentaho.di.engine.spark.util.MetaHelper;
 import com.pentaho.di.engine.spark.util.StructTypeMapper;
@@ -96,7 +95,6 @@ public class TableInputSparkOperation extends BaseSparkOperation {
   private static final String COULD_NOT_CREATE_STRUCT_TYPE = "TableInputSparkOperation.CouldNotCreateStructType";
   private static final String CONNECTION_TYPE = "TableInputSparkOperation.ConnectionType";
   private static final String PROCESSING_AS_HIVE2 = "TableInputSparkOperation.ProcessingAsHive2";
-  private static final String PROCESSING_AS_HIVE_WAREHOUSE = "TableInputSparkOperation.ProcessingAsHiveWarehouse";
   private static final String PROCESSING_AS_GENERIC_JDBC = "TableInputSparkOperation.ProcessingAsGenericJdbc";
   private static final String DATASET_RETRIEVED_SUCCESSFULLY = "TableInputSparkOperation.DatasetRetrievedSuccessfully";
   private static final String MAPPING_DATASET_TO_KETTLE = "TableInputSparkOperation.MappingDatasetToKettle";
@@ -267,14 +265,6 @@ public class TableInputSparkOperation extends BaseSparkOperation {
     return Optional.of( operation );
   }
 
-  public Dataset<Row> applyHiveWarehouseActions( TableInputMeta tableInputMeta )
-    throws ClassNotFoundException, NoSuchMethodException, InvocationTargetException, IllegalAccessException {
-    HiveWarehouseConnectorHelper hwch = new HiveWarehouseConnectorHelper();
-    // Execute the query string
-    String sqlStmt = buildSqlString( tableInputMeta );
-    return hwch.exectuteQueryStatement( tableInputMeta.getDatabaseMeta().getDatabaseName(), sqlStmt );
-  }
-
   /**
    * Purpose: Handle the special properities and order of processing associated with Hive 2 connections.
    *
@@ -400,10 +390,6 @@ public class TableInputSparkOperation extends BaseSparkOperation {
       if ( connectionType.equals( "HIVE2" ) ) {
         LOG.logDebug( BaseMessages.getString( PKG, PROCESSING_AS_HIVE2 ) );
         result = applyHiveTableActions( tableInputMeta );
-      } else if ( connectionType.equals( "HIVEWAREHOUSE" ) ) {
-        LOG.logDebug( BaseMessages.getString( PKG, PROCESSING_AS_HIVE_WAREHOUSE ) );
-        // Supports reading of Hive Tables using the HiveWareConnector for HDP 2.6.x or 3.x
-        result = applyHiveWarehouseActions( tableInputMeta );
       } else {
         LOG.logDebug( BaseMessages.getString( PKG, PROCESSING_AS_GENERIC_JDBC ) );
         result = applyGenericJdbcTableActions( tableInputMeta );

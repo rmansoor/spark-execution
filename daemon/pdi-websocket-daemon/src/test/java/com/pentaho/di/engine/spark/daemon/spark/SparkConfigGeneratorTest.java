@@ -1007,8 +1007,9 @@ public class SparkConfigGeneratorTest {
     Map<String, String> resolvedUserProps = new HashMap<>();
     Map<String, String> result = sparkConfigGenerator.getSystemSparkProperties( jars, resolvedUserProps );
 
-    // Verify all 3 expected system properties are present (no memory properties)
-    assertEquals( 3, result.size() );
+    // Verify all 4 expected system properties are present (no memory properties)
+    assertEquals( 4, result.size() );
+    assertTrue( result.containsKey( "spark.redaction.regex" ) );
     assertTrue( result.containsKey( "spark.driver.extraJavaOptions" ) );
     assertTrue( result.containsKey( "spark.executor.extraJavaOptions" ) );
     assertTrue( result.containsKey( "spark.jars" ) );
@@ -1102,6 +1103,168 @@ public class SparkConfigGeneratorTest {
     assertTrue( executorOptions.contains( "-Djava.locale.providers=COMPAT,SPI" ) );
     assertTrue( executorOptions.contains( "-DclientId=spark-executor" ) );
     assertTrue( executorOptions.contains( String.format( DEBUG_TEMPLATE, "y", "5007" ) ) );
+  }
+
+  // ---- CWDI-346: class path order and Kubernetes image paths ----
+
+  @Test
+  public void classPathFirstJarsFindsPdisCommonsLang3InClientMode() throws Exception {
+    java.io.File home = java.nio.file.Files.createTempDirectory( "sparkApp" ).toFile();
+    java.io.File lib = new java.io.File( home, "lib" );
+    assertTrue( lib.mkdirs() );
+    java.io.File lang3 = new java.io.File( lib, "commons-lang3-3.18.0.jar" );
+    assertTrue( lang3.createNewFile() );
+    assertTrue( new java.io.File( lib, "commons-io-2.18.0.jar" ).createNewFile() );
+    given( applicationProperties.getSparkApp() ).willReturn( home.getAbsolutePath() );
+    given( applicationProperties.getClassPathFirstJars() ).willReturn( "commons-lang3-" );
+    given( applicationProperties.getSparkDeployMode() ).willReturn( ValidatorHelper.DEPLOY_MODE_CLIENT );
+
+    assertEquals( lang3.getAbsolutePath(), sparkConfigGenerator.classPathFirstJars() );
+
+    Map<String, String> user = new HashMap<>();
+    user.put( "spark.driver.extraClassPath", "/opt/extra.jar" );
+    Map<String, String> result = sparkConfigGenerator.getSystemSparkProperties( dummyJars, user );
+    assertEquals( lang3.getAbsolutePath() + java.io.File.pathSeparator + "/opt/extra.jar",
+      result.get( "spark.driver.extraClassPath" ) );
+
+    given( applicationProperties.getClassPathFirstJars() ).willReturn( "" );
+    assertEquals( "", sparkConfigGenerator.classPathFirstJars() );
+    assertFalse( sparkConfigGenerator.getSystemSparkProperties( dummyJars, new HashMap<>() )
+      .containsKey( "spark.driver.extraClassPath" ) );
+  }
+
+  @Test
+  public void classPathFirstJarsIsNotAddedInClusterMode() {
+    given( applicationProperties.getSparkDeployMode() ).willReturn( ValidatorHelper.DEPLOY_MODE_CLUSTER );
+    given( applicationProperties.getClassPathFirstJars() ).willReturn( "commons-lang3-" );
+    assertFalse( sparkConfigGenerator.getSystemSparkProperties( dummyJars, new HashMap<>() )
+      .containsKey( "spark.driver.extraClassPath" ) );
+  }
+
+  @Test
+  public void kubernetesClusterModeMapsSparkAppPathsToTheImage() {
+    given( applicationProperties.getSparkMaster() ).willReturn( "k8s://https://127.0.0.1:6443" );
+    given( applicationProperties.getSparkDeployMode() ).willReturn( ValidatorHelper.DEPLOY_MODE_CLUSTER );
+    given( applicationProperties.getSparkApp() ).willReturn( "/home/u/pdi/data-integration" );
+    given( applicationProperties.getKubernetesImageSparkApp() ).willReturn( "/opt/pdi/data-integration/" );
+
+    assertEquals( "local:///opt/pdi/data-integration/lib/kettle-core.jar",
+      sparkConfigGenerator.toImagePath( "/home/u/pdi/data-integration/lib/kettle-core.jar" ) );
+    assertEquals( "/other/x.jar", sparkConfigGenerator.toImagePath( "/other/x.jar" ) );
+    assertEquals( "s3a://b/x.jar", sparkConfigGenerator.toImagePath( "s3a://b/x.jar" ) );
+
+    Map<String, String> user = new HashMap<>();
+    user.put( "spark.files", "/home/u/pdi/data-integration/spark-execution-daemon/config/log4j2-spark-app.properties" );
+    Map<String, String> result = sparkConfigGenerator.getSystemSparkProperties(
+      Arrays.asList( "/home/u/pdi/data-integration/lib/a.jar", "/other/b.jar" ), user );
+    assertEquals( "local:///opt/pdi/data-integration/lib/a.jar,/other/b.jar", result.get( "spark.jars" ) );
+    assertEquals( "local:///opt/pdi/data-integration/spark-execution-daemon/config/log4j2-spark-app.properties",
+      result.get( "spark.files" ) );
+  }
+
+  @Test
+  public void pathsAreNotMappedOutsideKubernetesClusterMode() {
+    given( applicationProperties.getSparkApp() ).willReturn( "/home/u/pdi/data-integration" );
+    given( applicationProperties.getKubernetesImageSparkApp() ).willReturn( "/opt/pdi/data-integration" );
+    String jar = "/home/u/pdi/data-integration/lib/a.jar";
+
+    given( applicationProperties.getSparkMaster() ).willReturn( "k8s://https://127.0.0.1:6443" );
+    given( applicationProperties.getSparkDeployMode() ).willReturn( ValidatorHelper.DEPLOY_MODE_CLIENT );
+    assertEquals( jar, sparkConfigGenerator.toImagePath( jar ) );
+
+    given( applicationProperties.getSparkMaster() ).willReturn( "yarn" );
+    given( applicationProperties.getSparkDeployMode() ).willReturn( ValidatorHelper.DEPLOY_MODE_CLUSTER );
+    assertEquals( jar, sparkConfigGenerator.toImagePath( jar ) );
+
+    given( applicationProperties.getSparkMaster() ).willReturn( "k8s://https://127.0.0.1:6443" );
+    given( applicationProperties.getKubernetesImageSparkApp() ).willReturn( null );
+    assertEquals( jar, sparkConfigGenerator.toImagePath( jar ) );
+  }
+
+  // ---- CWDI-271: license roles, redaction and delivery of the activation ----
+
+  private Properties readDefaults() throws IOException {
+    Properties properties = new Properties();
+    try ( java.io.InputStream in = Files.newInputStream( kettleConf.resolve( "spark-defaults.conf" ) ) ) {
+      properties.load( in );
+    }
+    return properties;
+  }
+
+  @Test
+  public void driverAndExecutorGetTheirLicenseRole() throws Exception {
+    sparkConfigGenerator.createSparkDefaults( requestId, kettleConf, dummyJars, pdiParametersProperties,
+      pdiEnvironmentProperties );
+    Properties properties = readDefaults();
+    assertTrue( properties.getProperty( "spark.driver.extraJavaOptions" ).contains( "-Dhelix.license.role=SPARK_DRIVER" ) );
+    assertTrue( properties.getProperty( "spark.executor.extraJavaOptions" )
+      .contains( "-Dhelix.license.role=SPARK_EXECUTOR" ) );
+  }
+
+  @Test
+  public void redactionRegexKeepsSparkDefaultAndHidesTheActivationNames() {
+    String regex = SparkConfigGenerator.redactionRegex( null );
+    assertEquals( "(?i)secret|password|token|access[.]?key|(?i:helix)", regex );
+    java.util.regex.Pattern pattern = java.util.regex.Pattern.compile( regex );
+    for ( String name : new String[] { "spark.executorEnv.HELIX_LICENSE", "spark.kubernetes.driverEnv.HELIX_LICENSE",
+      "helix.license.key", "spark.my.password", "fs.s3a.accesskey", "fs.s3a.access.key" } ) {
+      assertTrue( name, pattern.matcher( name ).find() );
+    }
+    assertFalse( pattern.matcher( "spark.driver.memory" ).find() );
+  }
+
+  @Test
+  public void redactionRegexKeepsAUserPatternAndIsNotAddedTwice() {
+    assertEquals( "(?i)mine|(?i:helix)", SparkConfigGenerator.redactionRegex( " (?i)mine " ) );
+    String once = SparkConfigGenerator.redactionRegex( "(?i)mine" );
+    assertEquals( once, SparkConfigGenerator.redactionRegex( once ) );
+  }
+
+  @Test
+  public void redactionRegexIsWrittenToTheSparkDefaults() throws Exception {
+    sparkConfigGenerator.createSparkDefaults( requestId, kettleConf, dummyJars, pdiParametersProperties,
+      pdiEnvironmentProperties );
+    assertTrue( readDefaults().getProperty( "spark.redaction.regex" ).endsWith( "|(?i:helix)" ) );
+  }
+
+  @Test
+  public void withoutAnActivationNothingLicenseRelatedIsDelivered() throws Exception {
+    sparkConfigGenerator.createSparkDefaults( requestId, kettleConf, dummyJars, pdiParametersProperties,
+      pdiEnvironmentProperties );
+    Properties properties = readDefaults();
+    for ( String name : SparkConfigGenerator.LICENSE_ENV_PROPERTIES ) {
+      assertNull( name, properties.getProperty( name ) );
+    }
+  }
+
+  @Test
+  public void theActivationReachesDriverAndExecutorsButNotTheConfigSetterMap() throws Exception {
+    given( applicationProperties.getLicenseActivation() ).willReturn( " ACTIVATION-VALUE " );
+    sparkConfigGenerator.createSparkDefaults( requestId, kettleConf, dummyJars, pdiParametersProperties,
+      pdiEnvironmentProperties );
+    Properties properties = readDefaults();
+    for ( String name : SparkConfigGenerator.LICENSE_ENV_PROPERTIES ) {
+      assertEquals( name, "ACTIVATION-VALUE", properties.getProperty( name ) );
+    }
+    // the setter map is shown to users
+    sessionTracker.getRequestData( requestId ).getConfigSetterMap().values()
+      .forEach( setter -> assertFalse( setter.getValue().contains( "ACTIVATION-VALUE" ) ) );
+    // the activation is not in any other property
+    properties.stringPropertyNames().stream()
+      .filter( n -> !SparkConfigGenerator.LICENSE_ENV_PROPERTIES.contains( n ) )
+      .forEach( n -> assertFalse( n, properties.getProperty( n ).contains( "ACTIVATION-VALUE" ) ) );
+  }
+
+  @Test
+  public void theConfigFileIsOwnerOnlyWhenTheFileSystemSupportsIt() throws Exception {
+    given( applicationProperties.getLicenseActivation() ).willReturn( "ACTIVATION-VALUE" );
+    sparkConfigGenerator.createSparkDefaults( requestId, kettleConf, dummyJars, pdiParametersProperties,
+      pdiEnvironmentProperties );
+    Path conf = kettleConf.resolve( "spark-defaults.conf" );
+    if ( conf.getFileSystem().supportedFileAttributeViews().contains( "posix" ) ) {
+      assertEquals( java.nio.file.attribute.PosixFilePermissions.fromString( "rw-------" ),
+        Files.getPosixFilePermissions( conf ) );
+    }
   }
 
   @org.springframework.context.annotation.Configuration

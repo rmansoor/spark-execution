@@ -47,7 +47,7 @@ public class SparkStepsCategoryTest {
     assertTrue( SparkStepsCategory.isSparkAware( "FilterRows" ) );
     assertTrue( SparkStepsCategory.isSparkAware( "GroupBy" ) );
     assertTrue( SparkStepsCategory.isSparkAware( "TableOutput" ) );
-    assertFalse( SparkStepsCategory.isSparkAware( "CsvInput" ) );
+    assertFalse( SparkStepsCategory.isSparkAware( "JsonOutput" ) );
     assertFalse( SparkStepsCategory.isSparkAware( "ExcelOutput" ) );
     assertFalse( SparkStepsCategory.isSparkAware( "JsonInput" ) );
     assertTrue( SparkStepsCategory.isSparkAware( "filterrows" ) ); // lowercase

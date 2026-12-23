@@ -28,8 +28,6 @@ import org.pentaho.di.trans.steps.tableoutput.TableOutputMeta;
 
 public class TableOutputActionFactory {
   private static final String HIVE2_TYPE = "HIVE2";
-  private static final String HIVE_WAREHOUSE_CONNECTOR = "HIVEWAREHOUSE";
-  private static final String IMPALA_SIMBA_TYPE = "IMPALASIMBA";
 
   private TableOutputActionFactory() {
     // Private constructor hides instantiation of utility classes
@@ -40,10 +38,6 @@ public class TableOutputActionFactory {
     switch ( databaseType ) {
       case HIVE2_TYPE:
         return new HiveTableOutputActionImpl();
-      case HIVE_WAREHOUSE_CONNECTOR:
-        return new TableOutputWarehouseActionImpl();
-      case IMPALA_SIMBA_TYPE:
-        return new ImpalaTableOutputActionImpl( outputMeta, transMeta );
       default:
         return new TableOutputActionImpl( transMeta, outputMeta );
     }

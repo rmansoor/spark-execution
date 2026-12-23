@@ -87,9 +87,7 @@ public class TransMetaConverter {
       transformation.setConfig( TRANS_META_CONF_KEY, copyTransMeta.getXML() );
       transformation.setConfig( TRANS_META_NAME_CONF_KEY,
         Optional.ofNullable( transMeta.getName() ).orElse( TRANS_DEFAULT_NAME ) );
-      Map<String, Transformation> subTransformations = copyTransMeta.getResourceDependencies().stream()
-        .flatMap( resourceReference -> resourceReference.getEntries().stream() )
-        .filter( entry -> ResourceEntry.ResourceType.ACTIONFILE.equals( entry.getResourcetype() ) )
+      Map<String, Transformation> subTransformations = SubTransformationReferences.of( copyTransMeta ).stream()
         .collect( toMap( ResourceEntry::getResource, entry -> {
           try {
             Repository repository = copyTransMeta.getRepository();

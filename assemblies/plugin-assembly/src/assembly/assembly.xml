@@ -28,7 +28,6 @@
         <exclude>com.pentaho.di.engine.spark:pdi-engine-spark</exclude>
         <exclude>com.pentaho.di.engine.spark:pdi-spark-driver</exclude>
         <exclude>com.pentaho.di.engine.spark:pdi-spark-engine-operations</exclude>
-        <exclude>com.pentaho.di.engine.spark:pdi-spark-hbase</exclude>
       </excludes>
     </dependencySet>
     <dependencySet>
@@ -37,7 +36,6 @@
         <include>com.pentaho.di.engine.spark:pdi-engine-spark</include>
         <include>com.pentaho.di.engine.spark:pdi-spark-driver</include>
         <include>com.pentaho.di.engine.spark:pdi-spark-engine-operations</include>
-        <include>com.pentaho.di.engine.spark:pdi-spark-hbase</include>
       </includes>
     </dependencySet>
   </dependencySets>

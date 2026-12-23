@@ -143,25 +143,60 @@ public class ZipBuilder {
 
   }
 
-  public void compressMetaStore() throws IOException {
+  /** Entry of the metastore folder in the metastore zip. The driver and the executors expect it, even when empty. */
+  static final String METASTORE_ENTRY = METASTORE_BASE + SLASH;
+  /** Entry of the shared objects file in the metastore zip. */
+  static final String SHARED_OBJECTS_ENTRY = KETTLE_BASE + SLASH + "shared.xml";
+
+  /**
+   * Writes the metastore zip: a {@code .pentaho/} folder with the content of the metastore folder of the context (if
+   * one was given), and {@code .kettle/shared.xml} from the shared objects file of the context (if one was given).
+   * Entry names are relative to the folder or file that was given, whatever its name or location.
+   *
+   * @return the names of the entries written, in order
+   */
+  public java.util.List<String> compressMetaStore() throws IOException {
     try {
       Files.deleteIfExists( outputFile.toPath() );
     } catch ( IOException e ) {
       throw new IOException(
         BaseMessages.getString( PKG, ERROR_OUTPUT_FILE_ALREADY_EXISTS, outputFile.getAbsolutePath() ), e );
     }
+    java.util.List<String> entries = new java.util.ArrayList<>();
     try ( FileOutputStream fos = new FileOutputStream( outputFile );
           ArchiveOutputStream aos = new ArchiveStreamFactory().createArchiveOutputStream( getArchiveName(), fos ) ) {
-      visitor = new ArchiveBuilderFileVisitor( context, aos );
+      ZipArchiveEntry root = new ZipArchiveEntry( METASTORE_ENTRY );
+      aos.putArchiveEntry( root );
+      aos.closeArchiveEntry();
+      entries.add( METASTORE_ENTRY );
       if ( context.getMetaStoreLocation() != null ) {
-        Files.walkFileTree( Paths.get( context.getMetaStoreLocation().toURI() ), visitor );
+        Path base = context.getMetaStoreLocation().toPath();
+        java.util.List<Path> files;
+        try ( java.util.stream.Stream<Path> walk = Files.walk( base ) ) {
+          files = walk.filter( Files::isRegularFile ).sorted().collect( java.util.stream.Collectors.toList() );
+        }
+        for ( Path file : files ) {
+          String name = METASTORE_ENTRY + base.relativize( file ).toString().replace( File.separatorChar, SLASH );
+          addEntry( aos, file, name );
+          entries.add( name );
+        }
       }
       if ( context.getSharedObjectsLocation() != null ) {
-        Files.walkFileTree( Paths.get( context.getSharedObjectsLocation().toURI() ), visitor );
+        addEntry( aos, context.getSharedObjectsLocation().toPath(), SHARED_OBJECTS_ENTRY );
+        entries.add( SHARED_OBJECTS_ENTRY );
       }
     } catch ( ArchiveException e ) {
       throw new IOException( BaseMessages.getString( PKG, ERROR_FAILED_BUILD_ZIP, outputFile.getAbsolutePath() ), e );
     }
+    return entries;
+  }
+
+  private static void addEntry( ArchiveOutputStream aos, Path file, String name ) throws IOException {
+    ZipArchiveEntry entry = new ZipArchiveEntry( name );
+    entry.setUnixMode( 0644 );
+    aos.putArchiveEntry( entry );
+    Files.copy( file, aos );
+    aos.closeArchiveEntry();
   }
 
   /**

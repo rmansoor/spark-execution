@@ -97,37 +97,6 @@
     </dependency>
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
-      <artifactId>kafka-plugin-core</artifactId>
-      <version>${project.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>org.pentaho</groupId>
-      <artifactId>shim-api</artifactId>
-      <version>${pentaho-hadoop-shims.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>pentaho</groupId>
-      <artifactId>pentaho-big-data-impl-cluster</artifactId>
-      <version>${pentaho-hadoop-shims.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>org.apache.spark</groupId>
-      <artifactId>spark-streaming-kinesis-asl_2.13</artifactId>
-      <version>${spark.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>com.fasterxml.jackson.dataformat</groupId>
-      <artifactId>jackson-dataformat-cbor</artifactId>
-      <version>${aws.required.jackson-cbor.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>com.pentaho.di.plugins</groupId>
-      <artifactId>kinesis-plugin-impl</artifactId>
-      <version>${pdi.version}</version>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pdi-avro-format-core</artifactId>
       <version>${pdi.version}</version>
     </dependency>
@@ -135,17 +104,6 @@
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pentaho-streaming-mqtt-plugin</artifactId>
       <version>${pdi.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>org.apache.spark</groupId>
-      <artifactId>spark-streaming-kafka-0-10_2.13</artifactId>
-      <version>${spark.version}</version>
-      <exclusions>
-        <exclusion>
-          <groupId>*</groupId>
-          <artifactId>*</artifactId>
-        </exclusion>
-      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.eclipse.paho</groupId>
@@ -167,11 +125,6 @@
       <groupId>org.apache.spark</groupId>
       <artifactId>spark-avro_2.13</artifactId>
       <version>${spark.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>pentaho</groupId>
-      <artifactId>pentaho-big-data-kettle-plugins-formats-meta</artifactId>
-      <version>${big-data-plugin.version}</version>
     </dependency>
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
@@ -248,11 +201,6 @@
       <artifactId>pentaho-s3-vfs</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.pentaho.di.plugins</groupId>
-      <artifactId>pentaho-ee-streaming-amqp-plugin</artifactId>
-      <version>${pdi.version}</version>
     </dependency>
 
     <!-- NOTE: dependency for KettleEnvironment.init() code in "unit tests" -->

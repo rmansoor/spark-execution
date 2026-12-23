@@ -108,6 +108,8 @@ public class StopMessageEventHandlerTest {
     verify( logChannel, times( 2 ) ).logError( anyString() );
     verify( logChannel, times( 1 ) )
       .logError( "Please check with cluster administrator." );
+    // a failed stop counts as an error, so Pan and Kitchen exit with a failure code
+    org.junit.Assert.assertEquals( 2, errors.get() );
   }
 
   @Test
@@ -134,6 +136,7 @@ public class StopMessageEventHandlerTest {
     handlerUnderTest.execute( stubStopMessage );
 
     verify( logChannel, times( 1 ) ).logBasic( anyString() );
+    org.junit.Assert.assertEquals( 1, errors.get() );
   }
 
 }

@@ -174,10 +174,9 @@ public class FileOutputSparkOperationTest extends BaseSparkTest {
   }
 
   @Test
-  public void noSchemeSpecifiedDefaultsToHdfs() {
-    // Should default to spark hdfs protocol it is Hadoop step see https://jira.pentaho.com/browse/BACKLOG-22167
-    // hdfs is a sparkSaveAction
-    testScheme( "/some/path", sparkSaveAction, localFileSaveAction );
+  public void textFileOutputWithoutSchemeDefaultsToLocalFile() {
+    // TextFileOutput is the only file output step in a PDI only installation: no scheme means the local file system
+    testScheme( "/some/path", localFileSaveAction, sparkSaveAction );
   }
 
   @Test
@@ -212,8 +211,8 @@ public class FileOutputSparkOperationTest extends BaseSparkTest {
     TextFileOutputMeta outputMeta = MetaHelper.getTypedStepMeta( stepMeta, TextFileOutputMeta.class );
     outputMeta.setFileName( "/user/devuser/directory with spaces/filename.txt" );
     URI uri = fileOutputSparkOp.getUri();
-    // Should default to spark hdfs schema it is Hadoop step see https://jira.pentaho.com/browse/BACKLOG-22167
-    assertEquals( "hdfs:/user/devuser/directory%20with%20spaces/filename.txt", uri.toString() );
+    // No scheme means the local file system
+    assertEquals( "file:/user/devuser/directory%20with%20spaces/filename.txt", uri.toString() );
 
     outputMeta.setFileName( "hdfs://machine:9000/devuser/directoryNoSpaces/filename.txt" );
     uri = fileOutputSparkOp.getUri();
