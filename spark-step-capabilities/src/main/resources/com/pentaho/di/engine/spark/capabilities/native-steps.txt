@@ -6,6 +6,8 @@ AvroOutput
 CsvInput
 DeltaTableInput
 DeltaTableOutput
+DuckDBParquetInput
+DuckDBParquetOutput
 Dummy
 ExcelInput
 FilterRows

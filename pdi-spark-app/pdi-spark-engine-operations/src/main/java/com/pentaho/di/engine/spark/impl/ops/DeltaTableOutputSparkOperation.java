@@ -24,32 +24,20 @@
 package com.pentaho.di.engine.spark.impl.ops;
 
 import com.pentaho.di.engine.spark.annotations.SparkOperationMapping;
-import com.pentaho.di.engine.spark.api.BaseSparkOperation;
-import com.pentaho.di.engine.spark.api.SparkEngineException;
-import com.pentaho.di.engine.spark.api.Subscriber;
-import com.pentaho.di.engine.spark.impl.events.FinalOperationEvent;
-import com.pentaho.di.engine.spark.impl.events.OperationErrorEvent;
 import com.pentaho.di.engine.spark.impl.functions.DummyRowFunction;
-import com.pentaho.di.engine.spark.impl.ops.util.FileUtil;
 import com.pentaho.di.engine.spark.spi.SparkOperationFactory;
-import com.pentaho.di.engine.spark.util.MetaHelper;
-import com.pentaho.di.engine.spark.util.StructTypeMapper;
 import com.pentaho.di.engine.spark.util.Util;
 import io.delta.tables.DeltaTable;
-import org.apache.commons.vfs2.FileSystemException;
 import org.apache.spark.api.java.JavaSparkContext;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.DataFrameWriter;
 import org.apache.spark.sql.Dataset;
-import org.apache.spark.sql.Encoders;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SaveMode;
 import org.apache.spark.sql.SparkSession;
 import org.apache.spark.sql.functions;
 import org.apache.spark.sql.types.StructField;
 import org.apache.spark.sql.types.StructType;
-import org.pentaho.di.core.logging.LogChannel;
-import org.pentaho.di.core.logging.LogChannelInterface;
 import org.pentaho.di.engine.api.ExecutionContext;
 import org.pentaho.di.engine.api.model.Operation;
 import org.pentaho.di.engine.api.model.Transformation;
@@ -68,23 +56,15 @@ import java.util.Optional;
  * have are added only with "merge_schema".
  */
 @SparkOperationMapping( stepIds = { DeltaTableOutputSparkOperation.STEP_ID } )
-public class DeltaTableOutputSparkOperation extends BaseSparkOperation {
+public class DeltaTableOutputSparkOperation extends LakehouseOutputSparkOperation {
   static final String STEP_ID = "DeltaTableOutput";
   static final List<String> MODES = Arrays.asList( "append", "overwrite", "replace_where" );
-  private static final LogChannelInterface LOG = new LogChannel( DeltaTableOutputSparkOperation.class );
-
-  private final transient StepMeta stepMeta;
-  private final transient JavaSparkContext sparkContext;
-  private final boolean isFinalOperation;
 
   public DeltaTableOutputSparkOperation( Operation operation,
                                          @SuppressWarnings( "unused" ) Transformation transformation,
                                          StepMeta stepMeta, JavaSparkContext sparkContext,
                                          @SuppressWarnings( "unused" ) ExecutionContext executionContext ) {
-    super( operation );
-    this.stepMeta = stepMeta;
-    this.sparkContext = sparkContext;
-    this.isFinalOperation = operation.getHopsOut() == null || operation.getHopsOut().isEmpty();
+    super( operation, stepMeta, sparkContext );
   }
 
   @SuppressWarnings( "unused" )
@@ -93,27 +73,11 @@ public class DeltaTableOutputSparkOperation extends BaseSparkOperation {
   }
 
   @Override
-  public void apply( Subscriber subscriber ) {
-    Dataset<Row> input = subscriber.getDatasetInput().orElseGet( this::emptyDataset );
-    // the next steps get the rows unchanged; only the written rows are counted
-    subscriber.getExpectedOutputs().forEach( output -> subscriber.addDatasetOutput( output, input ) );
-    Dataset<Row> counted = input.mapPartitions(
-      new DummyRowFunction( operationUUID, subscriber.getMetricsAccumulator() )
-        .asRegisteredFunction( STEP_ID ).toMapPartitionsFunction(),
-      Encoders.row( new StructTypeMapper( MetaHelper.getRowMeta( stepMeta ) ).schema() ) );
-    subscriber.registerDriverAction( () -> {
-      try {
-        write( counted );
-        if ( isFinalOperation ) {
-          FinalOperationEvent.sendEvent( sparkContext, getUUID() );
-        }
-      } catch ( RuntimeException e ) {
-        LOG.logError( "Delta Table Output " + stepMeta.getName() + " failed: " + e.getMessage(), e );
-        OperationErrorEvent.sendEvent( sparkContext, getUUID(), e );
-      }
-    } );
+  protected String stepId() {
+    return STEP_ID;
   }
 
+  @Override
   void write( Dataset<Row> rows ) {
     StepSettings s = new StepSettings( stepMeta );
     String table = s.get( "table" );
@@ -164,25 +128,12 @@ public class DeltaTableOutputSparkOperation extends BaseSparkOperation {
   /** Casts each field to the type of the table column with the same name (case-insensitive, as Delta matches). */
   static Dataset<Row> castToTable( Dataset<Row> rows, StructType table ) {
     Column[] columns = Arrays.stream( rows.schema().fields() ).map( f -> {
-      Column c = functions.col( DeltaTableInputSparkOperation.quote( f.name() ) );
+      Column c = functions.col( LakehouseInputSparkOperation.quote( f.name() ) );
       Optional<StructField> target = Arrays.stream( table.fields() )
         .filter( t -> t.name().equalsIgnoreCase( f.name() ) ).findFirst();
       return target.isPresent() && !target.get().dataType().sameType( f.dataType() )
         ? c.cast( target.get().dataType() ).as( f.name() ) : c;
     } ).toArray( Column[]::new );
     return rows.select( columns );
-  }
-
-  private String uri( String path ) {
-    try {
-      return FileUtil.translateUri( path, stepMeta.getParentTransMeta() );
-    } catch ( FileSystemException e ) {
-      throw new SparkEngineException( "Unable to translate " + path, e );
-    }
-  }
-
-  @Override
-  public Optional<Operation> getLogicalOperation() {
-    return Optional.of( operation );
   }
 }

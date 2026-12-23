@@ -66,13 +66,47 @@ final class StepSettings {
 
   /** @return the value of {@code tag} in every {@code <field>} of {@code <fields>}, null where it is empty */
   List<String> fieldValues( String tag ) {
+    return values( "fields", "field", tag, false );
+  }
+
+  /** @return the reader or writer options (name, value) with variables resolved; options without a name are skipped */
+  List<String[]> options() {
+    List<String> names = values( "options", "option", "name", true );
+    List<String> values = values( "options", "option", "value", true );
+    List<String[]> options = new ArrayList<>();
+    for ( int i = 0; i < names.size(); i++ ) {
+      if ( names.get( i ) != null ) {
+        options.add( new String[] { names.get( i ), Const.NVL( values.get( i ), "" ) } );
+      }
+    }
+    return options;
+  }
+
+  /** @return every {@code <tag>} directly under {@code <listTag>}, with variables resolved, empty ones skipped */
+  List<String> children( String listTag, String tag ) {
     List<String> values = new ArrayList<>();
-    Node fields = XMLHandler.getSubNode( step, "fields" );
-    int n = XMLHandler.countNodes( fields, "field" );
+    Node list = XMLHandler.getSubNode( step, listTag );
+    int n = XMLHandler.countNodes( list, tag );
+    for ( int i = 0; i < n; i++ ) {
+      String v = XMLHandler.getNodeValue( XMLHandler.getSubNodeByNr( list, tag, i, false ) );
+      v = Const.isEmpty( v ) ? null : stepMeta.getParentTransMeta().environmentSubstitute( v ).trim();
+      if ( !Const.isEmpty( v ) ) {
+        values.add( v );
+      }
+    }
+    return values;
+  }
+
+  private List<String> values( String listTag, String itemTag, String tag, boolean substitute ) {
+    List<String> values = new ArrayList<>();
+    Node list = XMLHandler.getSubNode( step, listTag );
+    int n = XMLHandler.countNodes( list, itemTag );
     for ( int i = 0; i < n; i++ ) {
       // without XMLHandler's node cache: with it, this read returned empty field names in DeltaTableSparkOperationTest
-      Node field = XMLHandler.getSubNodeByNr( fields, "field", i, false );
-      String v = XMLHandler.getTagValue( field, tag );
+      String v = XMLHandler.getTagValue( XMLHandler.getSubNodeByNr( list, itemTag, i, false ), tag );
+      if ( substitute && !Const.isEmpty( v ) ) {
+        v = stepMeta.getParentTransMeta().environmentSubstitute( v );
+      }
       values.add( Const.isEmpty( v ) ? null : v );
     }
     return values;
