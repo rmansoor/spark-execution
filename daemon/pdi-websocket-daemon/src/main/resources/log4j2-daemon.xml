@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ===================================================================== -->
+<!--                                                                       -->
+<!--  Log4j2 Configuration                                                  -->
+<!--                                                                       -->
+<!-- ===================================================================== -->
+
+<!--
+   | For more configuration information and examples see the Apache Log4j
+   | website: https://logging.apache.org/log4j/2.x/manual/configuration.html
+ -->
+
+<Configuration name="pdi-websocket-daemon" stats="INFO" dest="out" monitorInterval="30">
+  <Appenders>
+    <Console name="STDOUT">
+      <PatternLayout pattern="[%d{yyyy-MM-dd HH:mm:ss.SSS}] [%-5p] %m%n"/>
+    </Console>
+    <RollingFile name="FILE"
+                 fileName="./logs/daemon.log"
+                 filePattern="./logs/daemon.log.%i">
+      <PatternLayout pattern="[%d{yyyy-MM-dd HH:mm:ss.SSS}] [%-5p] %m%n"/>
+      <DefaultRolloverStrategy max="10" fileIndex="min"/>
+      <SizeBasedTriggeringPolicy size="10MB"/>
+    </RollingFile>
+  </Appenders>
+  <Loggers>
+    <!-- Suppress Spring Security warning about AuthenticationProvider and UserDetailsService -->
+    <Logger name="org.springframework.security.config.annotation.authentication.configuration.InitializeUserDetailsBeanManagerConfigurer" level="ERROR"/>
+    <Root level="INFO">
+      <AppenderRef ref="FILE"/>
+      <AppenderRef ref="STDOUT"/>
+    </Root>
+  </Loggers>
+</Configuration>

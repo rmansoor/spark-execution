@@ -1,0 +1,105 @@
+@startuml
+title AEL Execution \n Split by Process Boundary
+
+hide footbox
+
+
+box "Spoon" #LightBlue
+participant "TransGraph" as TransGraph
+
+participant "Kettle AEL\nAdapters" as TransWSEAdapter
+
+
+end box
+
+
+activate TransWSEAdapter
+TransGraph -> TransWSEAdapter : prepareTrans()
+
+TransGraph -> TransWSEAdapter : startThreads()
+
+box "Daemon" #LightBlue
+  participant "WebSocket endpoint" as WS
+
+end box
+box "Spark Submit" #LightBlue
+participant "Spark\nApplication" as Spark
+participant "SparkEngine"
+participant "ExecutionContext"
+end box
+
+
+
+TransWSEAdapter -> WS : Send ExecutionRequest
+
+
+
+
+WS -> Spark : Launch Spark App
+activate Spark
+Spark->WS : getExecutionRequest
+
+
+Spark -> SparkEngine : prepare()
+SparkEngine --> Spark : ExecutionContext
+
+Spark -> ExecutionContext:  execute()
+
+
+ExecutionContext -> Spark:  PDI events ...
+
+Spark -> WS : PDI events ...
+destroy Spark
+WS -> TransWSEAdapter : PDI events ...
+
+
+WS -> TransWSEAdapter : Terminal event
+
+destroy TransWSEAdapter
+
+
+
+
+
+
+||15||
+
+@enduml
+
+@startuml
+hide footbox
+title Transformation Execution
+
+
+participant SparkWebSocketMain
+participant SystemManager
+participant "SparkEngine/Context" as Context
+participant ExecutionPlan
+participant PluginRegistryResolver
+
+
+SparkWebSocketMain -> SystemManager : .getInstance()
+SystemManager -> SystemManager : kettleEnvironment.init
+SparkWebSocketMain -> SystemManager : .loadEngine()
+SystemManager -> SystemManager : get engine from \nPluginRegistry
+
+SparkWebSocketMain -> Context  : prepare()
+Context -> Context : init Context
+SparkWebSocketMain -> Context  : subscribe to metrics/logs/status
+SparkWebSocketMain -> Context  : execute()
+Context -> ExecutionPlan : build exec plan
+ExecutionPlan -> PluginRegistryResolver : materialize ops  \n(ie resolve each op with \n mappings from blueprint)
+PluginRegistryResolver--> ExecutionPlan   : SparkOperation
+ExecutionPlan -> ExecutionPlan : create Observables\n for ops
+Context -> ExecutionPlan : getDriverTasks
+Context -> Context : subscribe to \n driver tasks
+Context -> Context : execute\n driver tasks
+Context -> SparkWebSocketMain : events returned to subscribers
+
+
+
+
+
+
+
+@enduml

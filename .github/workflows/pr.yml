@@ -1,0 +1,19 @@
+name: spark-execution pull request workflow
+on:
+  pull_request:
+    branches: [ "main" ] # This workflow is only triggered on pushes to the main branch (need to be changed to master or '*' once the repo is part of master pipeline)
+    paths-ignore:
+      - .github/**
+
+jobs:
+  reusable-pr-workflow:
+    uses: pentaho/actions-common/.github/workflows/pr.yml@stable
+    with:
+      slack_channels: ""
+      sonar_project_key: "spark-execution"
+      additional_mvn_directives: "-am
+        -Duse-existing-docker-network=$container_network 
+        -Dmaven.test.redirectTestOutputToFile=false 
+        -DrunITs 
+        -Drelease
+        -DsetVmMaxMapCountForElasticsearch"
