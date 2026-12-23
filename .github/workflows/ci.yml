@@ -1,0 +1,46 @@
+name: ci
+# Checks that run on GitHub-hosted runners without credentials. The full Maven build needs Pentaho artifacts that
+# are not in a public repository, so it is not part of this workflow.
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+permissions:
+  contents: read
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install xmllint
+        run: sudo apt-get update && sudo apt-get install -y libxml2-utils
+      - name: Repository scan
+        run: ci/scan.sh
+      - name: Syntax checks
+        run: ci/check-files.sh
+  step-capabilities:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build and test spark-step-capabilities
+        run: mvn -B -f ci/capabilities-pom.xml verify
+  ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spark-execution-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: spark-execution-ui/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
