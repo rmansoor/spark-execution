@@ -144,6 +144,18 @@
         </exclusion>
       </exclusions>
     </dependency>
+    <dependency>
+      <groupId>io.delta</groupId>
+      <artifactId>delta-spark_2.13</artifactId>
+      <version>${delta.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.pentaho.di.engine.spark</groupId>
+      <artifactId>pdi-lakehouse-steps</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
     <!-- Same json-path / json-smart versions as plugins/kettle-json-plugin/lib in PDI 11.1. -->
     <dependency>
       <groupId>com.jayway.jsonpath</groupId>

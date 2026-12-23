@@ -1,0 +1,4 @@
+# Steps that run only on the Spark engine; the Kettle engine refuses them when the transformation starts.
+# The readiness analyzer reports them as Spark-only, and the parity checker cannot compare a transformation with them.
+DeltaTableInput
+DeltaTableOutput

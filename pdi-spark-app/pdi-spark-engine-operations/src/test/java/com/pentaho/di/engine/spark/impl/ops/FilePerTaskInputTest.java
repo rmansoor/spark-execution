@@ -319,6 +319,32 @@ public class FilePerTaskInputTest extends BaseSparkTest {
 
   // ---------- file list rewrite ----------
 
+  /** Each entry keeps its own settings, also when the list is read more than once (no XMLHandler cache). */
+  @Test
+  public void entriesKeepTheirOwnSettings() throws Exception {
+    JsonInputMeta meta = jsonMeta( tmp.getRoot() );
+    meta.allocate( 3, 0 );
+    meta.setFileName( new String[] { "/a", "/b", "/c" } );
+    meta.setFileMask( new String[] { ".*\\.json", "", ".*\\.js" } );
+    meta.setExcludeFileMask( new String[] { "", "skip.*", "" } );
+    meta.setFileRequired( new String[] { "Y", "N", "Y" } );
+    meta.setIncludeSubFolders( new String[] { "N", "Y", "N" } );
+    StepMeta step = trans( "JsonInput", "json", meta ).findStep( "json" );
+    for ( int pass = 0; pass < 2; pass++ ) {
+      List<StepFileList.Entry> entries = StepFileList.entries( step );
+      assertEquals( Arrays.asList( "/a", "/b", "/c" ),
+        entries.stream().map( e -> e.name ).collect( Collectors.toList() ) );
+      assertEquals( Arrays.asList( ".*\\.json", null, ".*\\.js" ),
+        entries.stream().map( e -> e.mask ).collect( Collectors.toList() ) );
+      assertEquals( Arrays.asList( null, "skip.*", null ),
+        entries.stream().map( e -> e.excludeMask ).collect( Collectors.toList() ) );
+      assertEquals( Arrays.asList( true, false, true ),
+        entries.stream().map( e -> e.required ).collect( Collectors.toList() ) );
+      assertEquals( Arrays.asList( false, true, false ),
+        entries.stream().map( e -> e.includeSubfolders ).collect( Collectors.toList() ) );
+    }
+  }
+
   @Test
   public void withFilesReplacesTheFileListAndKeepsTheRest() throws Exception {
     TransMeta transMeta = trans( "JsonInput", "json", jsonMeta( tmp.getRoot() ) );

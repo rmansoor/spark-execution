@@ -4,6 +4,8 @@ Abort
 AvroInputNew
 AvroOutput
 CsvInput
+DeltaTableInput
+DeltaTableOutput
 Dummy
 ExcelInput
 FilterRows

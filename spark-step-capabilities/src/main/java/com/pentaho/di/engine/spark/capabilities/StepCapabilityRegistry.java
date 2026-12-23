@@ -55,15 +55,23 @@ public final class StepCapabilityRegistry {
   public static final String OVERRIDE_PROPERTY = "pdi.spark.step.capabilities.override";
   static final String BUILT_IN_RESOURCE = "step-capabilities.txt";
   static final String NATIVE_RESOURCE = "native-steps.txt";
+  static final String SPARK_ONLY_RESOURCE = "spark-only-steps.txt";
 
   private static volatile StepCapabilityRegistry instance;
 
   private final Map<String, Set<StepCapability>> capabilities;
   private final List<String> nativeSteps;
+  private final List<String> sparkOnlySteps;
 
   StepCapabilityRegistry( Map<String, Set<StepCapability>> capabilities, List<String> nativeSteps ) {
+    this( capabilities, nativeSteps, loadStepList( SPARK_ONLY_RESOURCE ) );
+  }
+
+  StepCapabilityRegistry( Map<String, Set<StepCapability>> capabilities, List<String> nativeSteps,
+                          List<String> sparkOnlySteps ) {
     this.capabilities = capabilities;
     this.nativeSteps = nativeSteps;
+    this.sparkOnlySteps = sparkOnlySteps;
   }
 
   /** @return the registry built from the jar data plus the optional override file */
@@ -102,14 +110,14 @@ public final class StepCapabilityRegistry {
     } catch ( IOException e ) {
       throw new UncheckedIOException( "Cannot read step capabilities", e );
     }
-    return new StepCapabilityRegistry( map, loadNativeSteps() );
+    return new StepCapabilityRegistry( map, loadStepList( NATIVE_RESOURCE ), loadStepList( SPARK_ONLY_RESOURCE ) );
   }
 
-  private static List<String> loadNativeSteps() {
+  private static List<String> loadStepList( String resource ) {
     List<String> result = new ArrayList<>();
-    try ( InputStream in = StepCapabilityRegistry.class.getResourceAsStream( NATIVE_RESOURCE ) ) {
+    try ( InputStream in = StepCapabilityRegistry.class.getResourceAsStream( resource ) ) {
       if ( in == null ) {
-        throw new IllegalStateException( "Missing resource " + NATIVE_RESOURCE );
+        throw new IllegalStateException( "Missing resource " + resource );
       }
       BufferedReader reader = new BufferedReader( new InputStreamReader( in, StandardCharsets.UTF_8 ) );
       String line;
@@ -120,7 +128,7 @@ public final class StepCapabilityRegistry {
         }
       }
     } catch ( IOException e ) {
-      throw new UncheckedIOException( "Cannot read native step list", e );
+      throw new UncheckedIOException( "Cannot read step list " + resource, e );
     }
     return Collections.unmodifiableList( result );
   }
@@ -189,5 +197,15 @@ public final class StepCapabilityRegistry {
   /** @return true if the step has a native Spark operation */
   public boolean isNative( String stepId ) {
     return stepId != null && nativeSteps.stream().anyMatch( s -> s.equalsIgnoreCase( stepId ) );
+  }
+
+  /** @return ids of the steps that run only on the Spark engine */
+  public List<String> getSparkOnlySteps() {
+    return sparkOnlySteps;
+  }
+
+  /** @return true if the step runs only on the Spark engine (the Kettle engine cannot run it) */
+  public boolean isSparkOnly( String stepId ) {
+    return stepId != null && sparkOnlySteps.stream().anyMatch( s -> s.equalsIgnoreCase( stepId ) );
   }
 }

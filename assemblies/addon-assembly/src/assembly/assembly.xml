@@ -37,6 +37,7 @@
       <useTransitiveDependencies>false</useTransitiveDependencies>
       <includes>
         <include>com.pentaho.di.engine.spark:spark-execution-plugin:zip</include>
+        <include>com.pentaho.di.engine.spark:pdi-lakehouse-steps:zip</include>
       </includes>
     </dependencySet>
     <dependencySet>
