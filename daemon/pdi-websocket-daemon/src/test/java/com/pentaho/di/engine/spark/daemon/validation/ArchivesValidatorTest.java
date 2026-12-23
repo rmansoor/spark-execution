@@ -134,6 +134,29 @@ public class ArchivesValidatorTest {
   }
 
   @Test
+  public void testIsValid_WithKubernetesMasterAndImageSparkApp_ArchivesNotRequired() {
+    // CWDI-346: the container image carries the PDI assemblies, so spark.archives is not needed
+    for ( String mode : new String[] { "client", "cluster" } ) {
+      setSparkMaster( "k8s://https://127.0.0.1:6443" );
+      setSparkDeployMode( mode );
+      setSparkArchives( null );
+      applicationProperties.setKubernetesImageSparkApp( "/opt/pdi/data-integration" );
+
+      assertTrue( mode, ArchivesValidator.isValid( applicationProperties, constraintValidatorContext, messageLoader ) );
+    }
+  }
+
+  @Test
+  public void testIsValid_WithKubernetesMasterWithoutImageSparkApp_StillNeedsArchives() {
+    setSparkMaster( "k8s://https://127.0.0.1:6443" );
+    setSparkDeployMode( "client" );
+    setSparkArchives( "file.zip#other-dir" );
+    setArchiveDirNameExecutor( "pdi-spark-executor" );
+
+    assertFalse( ArchivesValidator.isValid( applicationProperties, constraintValidatorContext, messageLoader ) );
+  }
+
+  @Test
   public void testIsValid_WithRemoteMasterClientModeAndMissingExecutorArchive_ShouldReturnFalse() {
     // Arrange - Remote master (yarn) + client mode requires executor archive
     setSparkMaster( "yarn" );

@@ -207,7 +207,7 @@ public class RequestServerEndpoint {
   private final Object syncLock = new Object();
 
   @Autowired
-  private SparkRunner sparkRunner;
+  private SparkLaunchStrategy launchStrategy;
   @Autowired
   private ApplicationProperties config;
   @Autowired
@@ -585,7 +585,8 @@ public class RequestServerEndpoint {
       }
     } catch ( Exception e ) {
       try {
-        session.getBasicRemote().sendObject( new StopMessage( MESSAGE_LOADER.get( ERROR_RUN_SPARK ) ) );
+        // FAILED, not the default SUCCESS: the client must report the run as failed (Pan and Kitchen exit codes)
+        session.getBasicRemote().sendObject( new StopMessage( MESSAGE_LOADER.get( ERROR_RUN_SPARK ), Status.FAILED ) );
         stopAlreadySentToClient( session, true );
       } catch ( IOException | EncodeException e1 ) {
         LOG.atInfo().log( MESSAGE_LOADER.get( UNB_STP_MSG_AFT_ERROR_RUN_SPARK ) );
@@ -603,7 +604,7 @@ public class RequestServerEndpoint {
   private SparkAppHandle runSpark( Session session, ExecutionRequest executionRequest ) throws ConnectException {
     try {
       logAndRemoveEmptySparkProperties( executionRequest );
-      SparkAppHandle sparkAppHandle = sparkRunner.execute( executionRequest );
+      SparkAppHandle sparkAppHandle = launchStrategy.launch( executionRequest );
       logSparkConfsToPDI( executionRequest );
 
       SparkAppHandle.Listener statusListener = new SparkAppHandle.Listener() {

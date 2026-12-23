@@ -44,15 +44,9 @@ import com.pentaho.di.engine.spark.impl.ops.FileOutputSparkOperation;
 import com.pentaho.di.engine.spark.impl.ops.FilterSparkOperation;
 import com.pentaho.di.engine.spark.impl.ops.JavaFilterSparkOperation;
 import com.pentaho.di.engine.spark.impl.ops.JoinRowsSparkOperation;
-import com.pentaho.di.engine.spark.impl.ops.KafkaSparkOperation;
-import com.pentaho.di.engine.spark.impl.ops.KinesisSparkOperation;
 import com.pentaho.di.engine.spark.impl.ops.MergeJoinSparkOperation;
 import com.pentaho.di.engine.spark.impl.ops.MergeRowsSparkOperation;
 import com.pentaho.di.engine.spark.impl.ops.MetaInjectSparkOperation;
-import com.pentaho.di.engine.spark.impl.ops.OrcInputSparkOperation;
-import com.pentaho.di.engine.spark.impl.ops.OrcOutputSparkOperation;
-import com.pentaho.di.engine.spark.impl.ops.ParquetInputSparkOperation;
-import com.pentaho.di.engine.spark.impl.ops.ParquetOutputSparkOperation;
 import com.pentaho.di.engine.spark.impl.ops.RecordsFromStreamSparkOperation;
 import com.pentaho.di.engine.spark.impl.ops.RowsFromResultSparkOperation;
 import com.pentaho.di.engine.spark.impl.ops.RowsToResultSparkOperation;
@@ -125,16 +119,10 @@ public abstract class BaseSparkIntegrationTest {
 
     Map<String, Callable> pluginMap = new HashMap<>();
     pluginMap.put( "TextFileInput", FileInputSparkOperation::factory );
-    pluginMap.put( "HadoopFileInputPlugin", FileInputSparkOperation::factory );
     pluginMap.put( "TextFileOutput", FileOutputSparkOperation::factory );
-    pluginMap.put( "HadoopFileOutputPlugin", FileOutputSparkOperation::factory );
 
-    pluginMap.put( "ParquetInput", ParquetInputSparkOperation::factory );
-    pluginMap.put( "ParquetOutput", ParquetOutputSparkOperation::factory );
     pluginMap.put( "AvroOutput", AvroOutputSparkOperation::factory );
     pluginMap.put( "AvroInputNew", AvroInputSparkOperation::factory );
-    pluginMap.put( "OrcOutput", OrcOutputSparkOperation::factory );
-    pluginMap.put( "OrcInput", OrcInputSparkOperation::factory );
 
     pluginMap.put( "SortRows", SortSparkOperation::factory );
     pluginMap.put( "FilterRows", FilterSparkOperation::factory );
@@ -145,9 +133,6 @@ public abstract class BaseSparkIntegrationTest {
     pluginMap.put( "UniqueRowsByHashSet", UniqueRowsByHashSetSparkOperation::factory );
     pluginMap.put( "MergeJoin", MergeJoinSparkOperation::factory );
     pluginMap.put( "RecordsFromStream", RecordsFromStreamSparkOperation::factory );
-    pluginMap.put( "KafkaConsumerInput", KafkaSparkOperation::factory );
-    pluginMap.put( "KinesisConsumer", KinesisSparkOperation::factory );
-    pluginMap.put( "MQTTConsumer", MQTTSparkOperation::factory );
     pluginMap.put( "Abort", AbortSparkOperation::factory );
     pluginMap.put( "TransExecutor", TransExecutorSparkOperation::factory );
     pluginMap.put( "RowsFromResult", RowsFromResultSparkOperation::factory );

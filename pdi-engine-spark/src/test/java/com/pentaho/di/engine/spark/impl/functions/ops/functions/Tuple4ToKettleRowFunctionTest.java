@@ -27,7 +27,6 @@ import com.google.common.collect.ImmutableList;
 import com.pentaho.di.engine.spark.impl.BaseSparkTest;
 import com.pentaho.di.engine.spark.impl.accumulators.MetricsAccumulator;
 import com.pentaho.di.engine.spark.spi.RowUtil;
-import com.pentaho.di.trans.steps.amqp.AmqpConsumerMeta;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.types.StructType;
 import org.junit.After;
@@ -44,6 +43,7 @@ import org.pentaho.di.core.row.value.ValueMetaBinary;
 import org.pentaho.di.core.row.value.ValueMetaString;
 import org.pentaho.di.trans.TransMeta;
 import org.pentaho.di.trans.step.StepMeta;
+import org.pentaho.di.trans.steps.dummytrans.DummyTransMeta;
 import scala.Tuple4;
 
 import java.util.Iterator;
@@ -77,7 +77,7 @@ public class Tuple4ToKettleRowFunctionTest extends BaseSparkTest {
   @Test
   public void testConvertToKettleRow() throws Exception {
     TransMeta transMeta = new TransMeta();
-    AmqpConsumerMeta consumerMeta = new AmqpConsumerMeta();
+    DummyTransMeta consumerMeta = new DummyTransMeta();
 
     String topicName = "/sensors";
     String value = "adsf";
@@ -114,7 +114,7 @@ public class Tuple4ToKettleRowFunctionTest extends BaseSparkTest {
   @Test
   public void testBinary() throws Exception {
     TransMeta transMeta = new TransMeta();
-    AmqpConsumerMeta consumerMeta = new AmqpConsumerMeta();
+    DummyTransMeta consumerMeta = new DummyTransMeta();
 
     String topicName = "/sensors";
     Object value = "adsf".getBytes();
@@ -151,7 +151,7 @@ public class Tuple4ToKettleRowFunctionTest extends BaseSparkTest {
   @Test
   public void testCachingStructType() throws Exception {
     TransMeta transMeta = new TransMeta();
-    AmqpConsumerMeta consumerMeta = new AmqpConsumerMeta();
+    DummyTransMeta consumerMeta = new DummyTransMeta();
 
     String topicName = "/sensors";
     String value = "adsf";

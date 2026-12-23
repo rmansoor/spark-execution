@@ -145,6 +145,22 @@ public class ZipBuilderTest {
   }
 
   @Test
+  public void compressMetaStore_storesSharedObjectsAsKettleSharedXmlWhateverTheSourcePath() throws Exception {
+    AppBuilderContext context = new AppBuilderContext();
+    context.setSharedObjectsLocation( new File( "target/test-classes/log4j.xml" ).getAbsoluteFile() );
+    context.setOutputLocation( new File( "target" ) );
+    context.setAssemblyName( "test-metastore-shared.zip" );
+
+    java.util.List<String> entries = new ZipBuilder( context ).compressMetaStore();
+
+    assertEquals( java.util.List.of( ".pentaho/", ".kettle/shared.xml" ), entries );
+    try ( java.util.zip.ZipFile zip = new java.util.zip.ZipFile( "target/test-metastore-shared.zip" ) ) {
+      assertTrue( zip.getEntry( ".kettle/shared.xml" ) != null );
+      assertEquals( 2, zip.size() );
+    }
+  }
+
+  @Test
   public void compressMetaStore_successfullyCreatesArchive() throws Exception {
     File outputFile = new File( "target/test-metastore.zip" );
     if ( outputFile.exists() ) {

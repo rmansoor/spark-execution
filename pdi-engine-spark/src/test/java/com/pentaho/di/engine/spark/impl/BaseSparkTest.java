@@ -32,14 +32,8 @@ import org.junit.Before;
 import org.pentaho.di.core.KettleEnvironment;
 
 public class BaseSparkTest extends AbstractSparkTest {
-  private final String HADOOP_FILE_INPUT_PLUGIN = "HadoopFileInputPlugin";
-  private final String TEXT_FILE_INPUT_PLUGIN = "TextFileInput";
-  private final String HADOOP_FILE_OUTPUT_PLUGIN = "HadoopFileOutputPlugin";
-  private final String TEXT_FILE_OUTPUT_PLUGIN = "TextFileOutput";
 
   @Before public void before() throws Exception {
     KettleEnvironment.init();
-    Util.overridePlugin( HADOOP_FILE_INPUT_PLUGIN, TEXT_FILE_INPUT_PLUGIN );
-    Util.overridePlugin( HADOOP_FILE_OUTPUT_PLUGIN, TEXT_FILE_OUTPUT_PLUGIN );
   }
 }

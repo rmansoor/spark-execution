@@ -73,6 +73,11 @@ public class KubernetesSparkResourceManagerService implements SparkResourceManag
    * Kubernetes pod label key for driver pod identification via the informer.
    * Used to filter and identify Spark driver pods during the watch operation.
    */
+  static final String SPARK_EXECUTOR_ENV_KETTLE_HOME = "spark.executorEnv.KETTLE_HOME";
+  static final String SPARK_KUBERNETES_DRIVER_ENV_KETTLE_HOME = "spark.kubernetes.driverEnv.KETTLE_HOME";
+  /** Writable in every container. Kettle creates {@code .kettle} under it. */
+  static final String POD_KETTLE_HOME = "/tmp";
+
   private static final String SPARK_KUBERNETES_DRIVER_LABEL_REQUEST_ID = "spark.kubernetes.driver.label.spark-execution-request-id";
 
   /**
@@ -216,6 +221,10 @@ public class KubernetesSparkResourceManagerService implements SparkResourceManag
   public void enrichSparkProperties( java.util.Map<String, String> sparkProperties, String requestId ) {
     sparkProperties.put( SPARK_KUBERNETES_DRIVER_LABEL_REQUEST_ID, requestId );
     sparkProperties.put( SPARK_KUBERNETES_EXECUTOR_LABEL_REQUEST_ID, requestId );
+    // Kettle needs a writable KETTLE_HOME. The user of the official Spark image has no home directory
+    // (HOME=/nonexistent), so Kettle fails to start in a pod. A value set by the user is kept.
+    sparkProperties.putIfAbsent( SPARK_EXECUTOR_ENV_KETTLE_HOME, POD_KETTLE_HOME );
+    sparkProperties.putIfAbsent( SPARK_KUBERNETES_DRIVER_ENV_KETTLE_HOME, POD_KETTLE_HOME );
   }
 
   /**

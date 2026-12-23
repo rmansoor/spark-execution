@@ -27,7 +27,6 @@ import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
-import com.pentaho.di.engine.spark.api.SparkEngineException;
 import com.pentaho.di.engine.spark.api.Subscriber;
 import com.pentaho.di.engine.spark.impl.SparkEngineContext;
 import com.pentaho.di.engine.spark.impl.accumulators.CustomCollectionAccumulator;
@@ -45,10 +44,6 @@ import org.pentaho.di.core.exception.KettleException;
 import org.pentaho.di.core.exception.KettleStepException;
 import org.pentaho.di.core.logging.KettleLogStore;
 import org.pentaho.di.core.logging.LogChannel;
-import org.pentaho.di.core.plugins.Plugin;
-import org.pentaho.di.core.plugins.PluginInterface;
-import org.pentaho.di.core.plugins.PluginRegistry;
-import org.pentaho.di.core.plugins.StepPluginType;
 import org.pentaho.di.core.row.RowMetaInterface;
 import org.pentaho.di.engine.api.reporting.LogLevel;
 import org.pentaho.di.trans.Trans;
@@ -87,31 +82,6 @@ public class Util {
     LEVEL_MAP.put( LogLevel.ERROR, org.pentaho.di.core.logging.LogLevel.ERROR );
     LEVEL_MAP.put( LogLevel.MINIMAL, org.pentaho.di.core.logging.LogLevel.MINIMAL );
     LEVEL_MAP.put( LogLevel.TRACE, org.pentaho.di.core.logging.LogLevel.ROWLEVEL );
-  }
-
-  /**
-   * Hack method that allows replacing a stepType with another.  This is necessary in cases where the required plugin
-   * will not be available in Spark (e.g. HadoopFileInput/Output) but we still need to load the meta in order to decide
-   * how to deal with it.
-   * <p>
-   * This sort of substitution works with HadoopFileInput/Output only because the TextFileInput/Output metas are parent
-   * classes.  In most cases substitution will not work and is not safe.
-   */
-  public static void overridePlugin( String originalType, String substituteType ) {
-    PluginInterface
-      original = PluginRegistry.getInstance().findPluginWithId( StepPluginType.class, originalType );
-    PluginInterface
-      substitute = PluginRegistry.getInstance().findPluginWithId( StepPluginType.class, substituteType );
-
-    if ( original == null || !original.equals( substitute ) ) {
-      if ( substitute instanceof Plugin ) {
-        ( (Plugin) substitute ).setIds( new String[] { originalType, substituteType } );
-      } else {
-        // cannot override.
-        throw new SparkEngineException( "couldn't substitute " + originalType + " with " + substituteType );
-      }
-
-    }
   }
 
   /**

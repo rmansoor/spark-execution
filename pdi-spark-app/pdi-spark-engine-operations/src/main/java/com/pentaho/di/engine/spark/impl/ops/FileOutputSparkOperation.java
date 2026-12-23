@@ -87,7 +87,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 @DatasetTunable
-@SparkOperationMapping( stepIds = { "TextFileOutput", "HadoopFileOutputPlugin" } )
+@SparkOperationMapping( stepIds = { "TextFileOutput" } )
 public class FileOutputSparkOperation extends BaseSparkOperation {
   private static final Class<?> PKG = FileOutputSparkOperation.class;
   private static final LogChannelInterface LOG = new LogChannel( FileOutputSparkOperation.class );
@@ -169,7 +169,6 @@ public class FileOutputSparkOperation extends BaseSparkOperation {
   private static final String FINAL_FILENAME = "FileOutputSparkOperation.FinalFilename";
   private static final String CREATED_INITIAL_URI = "FileOutputSparkOperation.CreatedInitialUri";
   private static final String NO_SCHEME_DETECTED = "FileOutputSparkOperation.NoSchemeDetected";
-  private static final String SET_SCHEME_HDFS = "FileOutputSparkOperation.SetSchemeHdfs";
   private static final String SET_SCHEME_FILE = "FileOutputSparkOperation.SetSchemeFile";
   private static final String SCHEME_SPECIFIED = "FileOutputSparkOperation.SchemeSpecified";
   private static final String TRANSLATED_URI = "FileOutputSparkOperation.TranslatedUri";
@@ -433,11 +432,9 @@ public class FileOutputSparkOperation extends BaseSparkOperation {
         dataset.toLocalIterator().forEachRemaining( row -> processRow( step, row ) );
         LOG.logDebug( BaseMessages.getString( PKG, COMPLETED_ROW_PROCESSING ) );
 
-        // Final, NULL row for special eof handling
-        RowMetaInterface rowMeta = MetaHelper.getRowMeta( transMeta, operation.getId() );
-        Object[] values = new Object[ rowMeta.size() ];
-        Arrays.fill( values, null );
-        processRow( step, new KettleRow( rowMeta, values ) );
+        // End of stream: TextFileOutput treats a null row (not a row of null values) as the end and closes the
+        // file. A row of null values would be written to the file as an extra empty line.
+        processEndOfStream( step );
         LOG.logRowlevel( BaseMessages.getString( PKG, PROCESSED_NULL_ROW ) );
 
         if ( fileMeta.isAddToResultFiles() ) {
@@ -480,6 +477,15 @@ public class FileOutputSparkOperation extends BaseSparkOperation {
         metricsAccumulator.addRowIn();
         metricsAccumulator.addRowOut();
       }
+    } catch ( KettleException e ) {
+      OperationErrorEvent.sendEvent( sparkContext, this.getUUID(), e );
+    }
+  }
+
+  private void processEndOfStream( TextFileOutput step ) {
+    nextRow.set( null );
+    try {
+      step.processRow( step.getStepMeta().getStepMetaInterface(), step.getStepDataInterface() );
     } catch ( KettleException e ) {
       OperationErrorEvent.sendEvent( sparkContext, this.getUUID(), e );
     }
@@ -553,15 +559,9 @@ public class FileOutputSparkOperation extends BaseSparkOperation {
       if ( uri.getScheme() == null ) {
         LOG.logRowlevel( BaseMessages.getString( PKG, NO_SCHEME_DETECTED ) );
 
-        // Check if we have hadoop step with unspecified protocol in the file name.
-        if ( fileMeta.getParentStepMeta().getStepID().matches( ".*[Hh]adoop.*" ) ) {
-          uri = new URI( FileUtil.HDFS, uri.getHost(), uri.getPath(), uri.getFragment() );
-          LOG.logDebug( BaseMessages.getString( PKG, SET_SCHEME_HDFS ) );
-        } else {
-          // default to local file system if no scheme specified
-          uri = new URI( FileUtil.FILE, uri.getHost(), uri.getPath(), uri.getFragment() );
-          LOG.logDebug( BaseMessages.getString( PKG, SET_SCHEME_FILE ) );
-        }
+        // default to local file system if no scheme specified
+        uri = new URI( FileUtil.FILE, uri.getHost(), uri.getPath(), uri.getFragment() );
+        LOG.logDebug( BaseMessages.getString( PKG, SET_SCHEME_FILE ) );
       } else {
         LOG.logRowlevel( BaseMessages.getString( PKG, SCHEME_SPECIFIED, uri.getScheme() ) );
         fileName = FileUtil.translateUri( fileName, transMeta );

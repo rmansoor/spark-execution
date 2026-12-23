@@ -1,0 +1,81 @@
+# Step capabilities. Format: StepId = CAPABILITY[, CAPABILITY]. Lookups ignore case.
+# Steps not listed are ROW_LOCAL. A step is parallel safe only if all its capabilities are ROW_LOCAL or KEYED.
+# Seeded from the former SparkStepsCategory.FORCE_COALESCE_STEPS list, so behavior is unchanged.
+
+# Steps that read from an external source and have no input hop
+AccessInput = INPUT
+CsvInput = INPUT
+CubeInput = INPUT
+DataGrid = INPUT
+ExcelInput = INPUT
+FixedInput = INPUT
+GetFileNames = INPUT
+GetFilesRowsCount = INPUT
+GetRepositoryNames = INPUT
+GetSubFolders = INPUT
+GetTableNames = INPUT
+HL7Input = INPUT
+JmsInput = INPUT
+JsonInput = INPUT
+LDAPInput = INPUT
+LDIFInput = INPUT
+LoadFileInput = INPUT
+MailInput = INPUT
+MondrianInput = INPUT
+MQInput = INPUT
+OlapInput = INPUT
+ParallelGzipCsvInput = INPUT
+PropertyInput = INPUT
+RandomCCNumberGenerator = INPUT
+RandomValue = INPUT
+RowGenerator = INPUT
+RssInput = INPUT
+S3CSVINPUT = INPUT
+SAPINPUT = INPUT
+SASInput = INPUT
+SalesforceInput = INPUT
+ShapeFileReader = INPUT
+SystemInfo = INPUT
+TypeExitGoogleAnalyticsInputStep = INPUT
+XBaseInput = INPUT
+XMLInputStream = INPUT
+YamlInput = INPUT
+getXMLData = INPUT
+
+# Steps that write to an external system or have other outside effects
+AccessOutput = SIDE_EFFECT
+AutoDoc = SIDE_EFFECT
+CubeOutput = SIDE_EFFECT
+Delete = SIDE_EFFECT
+ExcelOutput = SIDE_EFFECT
+InsertUpdate = SIDE_EFFECT
+JmsOutput = SIDE_EFFECT
+JsonOutput = SIDE_EFFECT
+LDAPOutput = SIDE_EFFECT
+MQOutput = SIDE_EFFECT
+MQTTProducer = SIDE_EFFECT
+PentahoReportingOutput = SIDE_EFFECT
+PropertyOutput = SIDE_EFFECT
+PythonExecutor = SIDE_EFFECT
+RssOutput = SIDE_EFFECT
+S3FileOutputPlugin = SIDE_EFFECT
+SQLFileOutput = SIDE_EFFECT
+SalesforceDelete = SIDE_EFFECT
+SalesforceInsert = SIDE_EFFECT
+SalesforceUpsert = SIDE_EFFECT
+SynchronizeAfterMerge = SIDE_EFFECT
+TypeExitExcelWriterStep = SIDE_EFFECT
+Update = SIDE_EFFECT
+XMLOutput = SIDE_EFFECT
+
+# Steps that depend on global row order or on seeing every row
+BlockUntilStepsFinish = GLOBAL_ORDER
+BlockingStep = GLOBAL_ORDER
+ClosureGenerator = GLOBAL_ORDER
+ConcatFields = GLOBAL_ORDER  # legacy: was force-coalesced before this registry; reason not documented
+DetectLastRow = GLOBAL_ORDER
+Denormaliser = GLOBAL_ORDER
+FieldsChangeSequence = GLOBAL_ORDER
+Flattener = GLOBAL_ORDER
+Flatterner = GLOBAL_ORDER
+Sequence = GLOBAL_ORDER

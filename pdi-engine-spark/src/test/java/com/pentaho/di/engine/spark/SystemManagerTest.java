@@ -76,11 +76,6 @@ public class SystemManagerTest extends TestCase {
   private static final String PROP_KETTLE_SHARED_OBJECTS = "KETTLE_SHARED_OBJECTS";
   private static final String PROP_CLIENT_ID = "clientId";
 
-  // Plugin name constants for Util.overridePlugin()
-  private static final String HADOOP_FILE_INPUT_PLUGIN = "HadoopFileInputPlugin";
-  private static final String TEXT_FILE_INPUT_PLUGIN = "TextFileInput";
-  private static final String HADOOP_FILE_OUTPUT_PLUGIN = "HadoopFileOutputPlugin";
-  private static final String TEXT_FILE_OUTPUT_PLUGIN = "TextFileOutput";
 
   private FileSystem fileSystem;
   private Path testDirectory;
@@ -434,9 +429,6 @@ public class SystemManagerTest extends TestCase {
         mockImportRulePluginType,
         mockCompressionPluginType );
 
-      // Verify Util.overridePlugin was called for both plugin overrides
-      mockedUtil.verify( () -> Util.overridePlugin( HADOOP_FILE_INPUT_PLUGIN, TEXT_FILE_INPUT_PLUGIN ), times( 1 ) );
-      mockedUtil.verify( () -> Util.overridePlugin( HADOOP_FILE_OUTPUT_PLUGIN, TEXT_FILE_OUTPUT_PLUGIN ), times( 1 ) );
     }
   }
 
@@ -526,9 +518,6 @@ public class SystemManagerTest extends TestCase {
         mockImportRulePluginType,
         mockCompressionPluginType );
 
-      // Verify Util.overridePlugin was called for both plugin overrides
-      mockedUtil.verify( () -> Util.overridePlugin( HADOOP_FILE_INPUT_PLUGIN, TEXT_FILE_INPUT_PLUGIN ), times( 1 ) );
-      mockedUtil.verify( () -> Util.overridePlugin( HADOOP_FILE_OUTPUT_PLUGIN, TEXT_FILE_OUTPUT_PLUGIN ), times( 1 ) );
     }
   }
 
@@ -641,9 +630,6 @@ public class SystemManagerTest extends TestCase {
         mockImportRulePluginType,
         mockCompressionPluginType );
 
-      // Verify Util.overridePlugin was called for both plugin overrides
-      mockedUtil.verify( () -> Util.overridePlugin( HADOOP_FILE_INPUT_PLUGIN, TEXT_FILE_INPUT_PLUGIN ), times( 1 ) );
-      mockedUtil.verify( () -> Util.overridePlugin( HADOOP_FILE_OUTPUT_PLUGIN, TEXT_FILE_OUTPUT_PLUGIN ), times( 1 ) );
     }
   }
 
@@ -663,7 +649,38 @@ public class SystemManagerTest extends TestCase {
       // Verify the exception message
       assertTrue( exception.getMessage().contains( "File does not exist" ) );
 
-      // Note: Util.overridePlugin is NOT called because exception is thrown before reaching that code
     }
+  }
+
+  // ==================== Tests for the license role (CWDI-271) ====================
+
+  public void testLicenseRoleForTheSparkDriver() {
+    assertEquals( "SPARK_DRIVER", SystemManager.licenseRoleFor( "driver" ) );
+  }
+
+  public void testLicenseRoleForAnExecutor() {
+    assertEquals( "SPARK_EXECUTOR", SystemManager.licenseRoleFor( "0" ) );
+    assertEquals( "SPARK_EXECUTOR", SystemManager.licenseRoleFor( "17" ) );
+  }
+
+  public void testNoLicenseRoleOutsideSpark() {
+    assertNull( SystemManager.licenseRoleFor( null ) );
+  }
+
+  public void testSelectLicenseRoleKeepsTheRoleTheDaemonSet() {
+    System.setProperty( SystemManager.SYSTEM_PROPERTY_LICENSE_ROLE, "SPARK_EXECUTOR" );
+    try {
+      SystemManager.selectLicenseRole();
+      assertEquals( "SPARK_EXECUTOR", System.getProperty( SystemManager.SYSTEM_PROPERTY_LICENSE_ROLE ) );
+    } finally {
+      System.clearProperty( SystemManager.SYSTEM_PROPERTY_LICENSE_ROLE );
+    }
+  }
+
+  public void testSelectLicenseRoleLeavesAPlainJvmAsAProcess() {
+    System.clearProperty( SystemManager.SYSTEM_PROPERTY_LICENSE_ROLE );
+    SystemManager.selectLicenseRole();
+    // no SparkEnv in this JVM: the property stays unset, so the license check counts a process slot as before
+    assertNull( System.getProperty( SystemManager.SYSTEM_PROPERTY_LICENSE_ROLE ) );
   }
 }

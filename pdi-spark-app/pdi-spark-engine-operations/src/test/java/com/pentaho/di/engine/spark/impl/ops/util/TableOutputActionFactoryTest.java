@@ -61,12 +61,6 @@ public class TableOutputActionFactoryTest {
   HiveTableOutputActionImpl hiveTableOutputAction;
 
   @Mock
-  TableOutputWarehouseActionImpl tableOutputWarehouseActionImpl;
-
-  @Mock
-  ImpalaTableOutputActionImpl impalaTableOutputAction;
-
-  @Mock
   TableOutputActionImpl tableOutputAction;
 
   @Mock
@@ -92,31 +86,6 @@ public class TableOutputActionFactoryTest {
       TableOutputAction testOutput = TableOutputActionFactory.createTableOutputAction( transMeta, tableOutputMeta );
 
       assertTrue( testOutput instanceof HiveTableOutputActionImpl );
-    }
-  }
-
-  @Test
-  public void testCreateTableOutputWarehouseActionImpl() throws Exception {
-    when( databaseInterface.getPluginId() ).thenReturn( "HIVEWAREHOUSE" );
-
-    TableOutputAction testOutput = TableOutputActionFactory.createTableOutputAction( transMeta, tableOutputMeta );
-
-    assertTrue( testOutput instanceof TableOutputWarehouseActionImpl );
-  }
-
-  @Test
-  public void testImpalaTableOutputActionImpl() throws Exception {
-    when( databaseInterface.getPluginId() ).thenReturn( "IMPALASIMBA" );
-
-    try ( MockedStatic<SparkSession> sparkSessionMockedStatic = Mockito.mockStatic( SparkSession.class ) ) {
-      SparkSession.Builder mockBuilder = mock( SparkSession.Builder.class );
-      sparkSessionMockedStatic.when( SparkSession::builder ).thenReturn( mockBuilder );
-      SparkSession mockSparkSession = mock( SparkSession.class );
-      when( mockBuilder.getOrCreate() ).thenReturn( mockSparkSession );
-      when( mockBuilder.appName( anyString() ) ).thenReturn( mockBuilder );
-      TableOutputAction testOutput = TableOutputActionFactory.createTableOutputAction( transMeta, tableOutputMeta );
-
-      assertTrue( testOutput instanceof ImpalaTableOutputActionImpl );
     }
   }
 

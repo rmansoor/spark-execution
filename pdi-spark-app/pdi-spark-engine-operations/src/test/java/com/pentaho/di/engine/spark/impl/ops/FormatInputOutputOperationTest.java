@@ -84,8 +84,8 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 /**
- * Test Compatibility KIt (TCK) for round trip testing.  AvroInputOutputTest each extend so that the same set
- * of IO tests can be done for each.
+ * Test Compatibility KIt (TCK) for round trip testing.  AvroInputOutputTest extends it so that the same set
+ * of IO tests can be done for each format.
  **/
 @RunWith( MockitoJUnitRunner.class )
 public abstract class FormatInputOutputOperationTest {
@@ -94,16 +94,16 @@ public abstract class FormatInputOutputOperationTest {
   @Mock protected SparkOperationFactoryPluginRegistry pluginRegistry;
   @Mock protected TransMeta transMeta;
   @Mock protected Operation operation;
-  protected String outputStepName = "ParquetOutput";
-  protected String inputStepName = "ParquetInput";
+  protected String outputStepName; //set by the subclass
+  protected String inputStepName; //set by the subclass
   protected Field[] stringNotNullable; //This and following 3 fields overriden in super class
   protected Field[] dateNotNullable;
   protected Field[] intNotNullable;
   protected IFormatDataTypeProvider iFormatDataTypeProvider;
   protected SparkSession sparkSession;
   protected static JavaSparkContext javaSparkContext;
-  protected SparkOperationFactory outputFactory = ParquetOutputSparkOperation.factory();
-  protected SparkOperationFactory inputFactory = ParquetInputSparkOperation.factory();
+  protected SparkOperationFactory outputFactory; //set by the subclass
+  protected SparkOperationFactory inputFactory; //set by the subclass
   //The interface used to supply datatype information for the datatype being tested.
   MetricsAccumulator metricsAccum;
   @Mock private SystemManager systemManager;
@@ -111,7 +111,7 @@ public abstract class FormatInputOutputOperationTest {
   private static SparkConf conf() {
     return new SparkConf().setMaster( "local" )
       .set( "spark.driver.host", "localhost" )
-      .setAppName( ParquetOutputSparkOperation.class.getName() );
+      .setAppName( FormatInputOutputOperationTest.class.getName() );
   }
 
   @After public final void tearDownContext() throws Exception {

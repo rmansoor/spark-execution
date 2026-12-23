@@ -62,8 +62,6 @@ public class AppBuilderContext {
     "**/data-integration/Data Service JDBC Driver",
     "**/data-integration/drivers",
     "**/data-integration/*.zip",
-    "**/data-integration/**/*shim*.kar",
-    "**/data-integration/plugins/pentaho-big-data-plugin/pentaho-mapreduce-libraries.zip",
     // BACKLOG-23355 - Removing netty JARs, already included with Apache Spark (and assuming vendor versions as well)
     "**/pentaho-cassandra-plugin/lib/netty-*.jar"
   };
