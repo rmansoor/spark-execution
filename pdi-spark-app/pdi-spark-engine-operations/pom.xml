@@ -48,7 +48,7 @@
     <dependency>
       <groupId>com.pentaho.di.engine.spark</groupId>
       <artifactId>pdi-engine-spark</artifactId>
-      <version>${pdi.version}</version>
+      <version>${project.version}</version>
       <exclusions>
         <exclusion>
           <groupId>javax.servlet</groupId>
@@ -92,18 +92,15 @@
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pentaho-metastore-locator-api</artifactId>
-      <version>${project.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pdi-avro-format-core</artifactId>
-      <version>${pdi.version}</version>
     </dependency>
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pentaho-streaming-mqtt-plugin</artifactId>
-      <version>${pdi.version}</version>
     </dependency>
     <dependency>
       <groupId>org.eclipse.paho</groupId>
@@ -129,13 +126,11 @@
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pdi-core-plugins-impl</artifactId>
-      <version>${pdi.version}</version>
     </dependency>
     <!-- tests compare JSON and Excel input with the Kettle engine; at runtime PDI provides these plugins -->
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>kettle-json-plugin-core</artifactId>
-      <version>${pdi.version}</version>
       <scope>test</scope>
       <exclusions>
         <exclusion>
@@ -193,7 +188,6 @@
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>excel-plugins-core</artifactId>
-      <version>${pdi.version}</version>
       <scope>test</scope>
       <exclusions>
         <exclusion>
@@ -266,24 +260,14 @@
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>meta-inject-plugins-impl</artifactId>
-      <version>${pdi.version}</version>
-    </dependency>
-
-    <dependency>
-      <groupId>com.pentaho.di.plugins</groupId>
-      <artifactId>google-cloud-storage-vfs-core</artifactId>
-      <version>${pdi.version}</version>
-      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>pentaho-kettle</groupId>
       <artifactId>kettle-engine</artifactId>
-      <version>${project.version}</version>
     </dependency>
     <dependency>
       <groupId>pentaho-kettle</groupId>
       <artifactId>kettle-core</artifactId>
-      <version>${project.version}</version>
       <classifier>tests</classifier>
       <scope>test</scope>
     </dependency>
@@ -294,7 +278,6 @@
     <dependency>
       <groupId>pentaho</groupId>
       <artifactId>pentaho-s3-vfs</artifactId>
-      <version>${project.version}</version>
       <scope>test</scope>
     </dependency>
 
@@ -302,7 +285,6 @@
     <dependency>
       <groupId>org.pentaho</groupId>
       <artifactId>pentaho-encryption-support</artifactId>
-      <version>${pdi.version}</version>
       <scope>test</scope>
     </dependency>
 

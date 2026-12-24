@@ -49,7 +49,6 @@
     <dependency>
       <groupId>org.pentaho</groupId>
       <artifactId>pdi-engine-api</artifactId>
-      <version>${pdi.version}</version>
     </dependency>
     <dependency>
       <groupId>xerces</groupId>
@@ -59,7 +58,6 @@
     <dependency>
       <groupId>pentaho-kettle</groupId>
       <artifactId>kettle-engine</artifactId>
-      <version>${pdi.version}</version>
       <exclusions>
         <exclusion>
           <groupId>com.fasterxml.jackson.core</groupId>
@@ -74,7 +72,6 @@
     <dependency>
       <groupId>pentaho-kettle</groupId>
       <artifactId>kettle-core</artifactId>
-      <version>${pdi.version}</version>
     </dependency>
     <dependency>
       <groupId>pentaho</groupId>
@@ -84,7 +81,7 @@
     <dependency>
       <groupId>com.pentaho.di.engine.spark</groupId>
       <artifactId>spark-execution-core</artifactId>
-      <version>${pdi.version}</version>
+      <version>${project.version}</version>
     </dependency>
     <dependency>
       <groupId>io.reactivex.rxjava2</groupId>
@@ -158,7 +155,6 @@
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pentaho-streaming-mqtt-plugin</artifactId>
-      <version>${pdi.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -174,7 +170,6 @@
     <dependency>
       <groupId>pentaho-kettle</groupId>
       <artifactId>kettle-core</artifactId>
-      <version>${project.version}</version>
       <classifier>tests</classifier>
       <scope>test</scope>
     </dependency>
@@ -188,7 +183,6 @@
     <dependency>
       <groupId>org.pentaho</groupId>
       <artifactId>pentaho-encryption-support</artifactId>
-      <version>${pdi.version}</version>
       <scope>test</scope>
     </dependency>
 

@@ -33,7 +33,6 @@ import org.pentaho.di.engine.api.events.MetricsEvent;
 import org.pentaho.di.engine.api.model.Transformation;
 import org.pentaho.di.engine.api.remote.ExecutionRequest;
 import org.pentaho.di.engine.api.remote.Message;
-import org.pentaho.di.engine.api.remote.MessageEndpointConfig;
 import org.pentaho.di.engine.api.remote.StopMessage;
 import org.pentaho.di.engine.api.reporting.LogLevel;
 import org.pentaho.di.trans.TransMeta;
@@ -95,7 +94,11 @@ public class DaemonMainTest {
     TransMeta meta = new TransMeta( getClass().getClassLoader().getResource( "DataGridOnly.ktr" ).getFile() );
     Transformation transformation = TransMetaConverter.convert( meta );
 
-    Session session = client.connectToServer( new MessageTestEndpoint( result ), new MessageEndpointConfig(),
+    Session session = client.connectToServer( new MessageTestEndpoint( result ),
+      jakarta.websocket.ClientEndpointConfig.Builder.create()
+        .encoders( java.util.Collections.singletonList( com.pentaho.di.engine.spark.remote.MessageEncoder.class ) )
+        .decoders( java.util.Collections.singletonList( com.pentaho.di.engine.spark.remote.MessageDecoder.class ) )
+        .build(),
       new URI( "ws://localhost:" + port + "/execution" ) );
     session.setMaxTextMessageBufferSize( 50000 );
 

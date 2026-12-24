@@ -19,7 +19,7 @@
     <dependency>
       <groupId>com.pentaho.di.engine.spark</groupId>
       <artifactId>spark-execution-plugin</artifactId>
-      <version>${pdi.version}</version>
+      <version>${project.version}</version>
       <type>zip</type>
       <exclusions>
         <exclusion>
@@ -31,7 +31,7 @@
     <dependency>
       <groupId>com.pentaho.di.engine.spark</groupId>
       <artifactId>pdi-lakehouse-steps</artifactId>
-      <version>${pdi.version}</version>
+      <version>${project.version}</version>
       <type>zip</type>
       <exclusions>
         <exclusion>
@@ -43,7 +43,7 @@
     <dependency>
       <groupId>com.pentaho.di.engine.spark</groupId>
       <artifactId>pdi-websocket-daemon-assembly</artifactId>
-      <version>${pdi.version}</version>
+      <version>${project.version}</version>
       <type>zip</type>
       <exclusions>
         <exclusion>
@@ -67,7 +67,6 @@
     <dependency>
       <groupId>org.pentaho</groupId>
       <artifactId>pdi-engine-api</artifactId>
-      <version>${pdi.version}</version>
     </dependency>
   </dependencies>
 

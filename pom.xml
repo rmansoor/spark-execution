@@ -4,10 +4,11 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
+  <!-- PDI 10.1, as released by crosswalk-data/pdi-build (GitHub Packages, repository id github-pdi) -->
   <parent>
-    <groupId>com.pentaho</groupId>
-    <artifactId>pentaho-ee-bundle-parent-pom</artifactId>
-    <version>11.1.0.0-SNAPSHOT</version>
+    <groupId>org.pentaho</groupId>
+    <artifactId>pentaho-ce-bundle-parent-pom</artifactId>
+    <version>2.0.0</version>
   </parent>
 
   <groupId>com.pentaho.di.engine.spark</groupId>
@@ -25,7 +26,19 @@
     <release.jdk.version>${maven.compiler.release}</release.jdk.version>
     <!-- NOTE: temporary properties here until maven-parent-poms/pom.xml is updated -->
 
-    <pdi.version>${project.version}</pdi.version>
+    <!-- the PDI 10.1 release; pdi-release-bom gives every Pentaho artifact's version in it -->
+    <pdi.version>2.1.0</pdi.version>
+    <log4j2.version>2.25.5</log4j2.version>
+    <!-- kettle-core, kettle-engine, kettle-ui-swt and engine-configuration with the plugin hooks of CWDI-422
+         (crosswalk-data/pentaho-kettle feature/ael-plugin-hooks). A local build until pdi-build releases it. -->
+    <pdi.hooks.version>10.1.0.0-SNAPSHOT</pdi.hooks.version>
+    <!-- versions the PDI 11.1 parent defined; the 10.1 parent (2.0.0) does not. Same values as before. -->
+    <!-- the servlet API Spark 4.0.1 ships in its jars (5.0.0); the daemon uses Tomcat 10.1 and sets 6.0.0 -->
+    <jakarta.servlet.version>5.0.0</jakarta.servlet.version>
+    <json-simple.version>1.1.1</json-simple.version>
+    <hibernate-validator.version>8.0.2.Final</hibernate-validator.version>
+    <!-- the version PDI 11.1 shipped in data-integration/lib -->
+    <httpclient5.version>5.4.4</httpclient5.version>
     <pentaho-osgi-bundles.version>${project.version}</pentaho-osgi-bundles.version>
     <!-- 3rd party -->
     <junit.version>4.12</junit.version>
@@ -71,6 +84,156 @@
 
   <dependencyManagement>
     <dependencies>
+      <!-- Log4j 2.25.5: what PDI 10.1 (2.1.0) ships in data-integration/lib and what the 11.1 build used. The 2.0.0
+           parents manage 2.17.1, which does not match log4j-slf4j2-impl. -->
+      <dependency>
+        <groupId>org.apache.logging.log4j</groupId>
+        <artifactId>log4j-api</artifactId>
+        <version>${log4j2.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.logging.log4j</groupId>
+        <artifactId>log4j-core</artifactId>
+        <version>${log4j2.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.logging.log4j</groupId>
+        <artifactId>log4j-1.2-api</artifactId>
+        <version>${log4j2.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.logging.log4j</groupId>
+        <artifactId>log4j-slf4j2-impl</artifactId>
+        <version>${log4j2.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.logging.log4j</groupId>
+        <artifactId>log4j-jul</artifactId>
+        <version>${log4j2.version}</version>
+      </dependency>
+      <!-- as in PDI 10.1 (2.1.0) data-integration/lib; Apache POI 5.5 needs it (the 2.0.0 parents manage 1.24.0) -->
+      <dependency>
+        <groupId>org.apache.commons</groupId>
+        <artifactId>commons-compress</artifactId>
+        <version>1.28.0</version>
+      </dependency>
+      <!-- SLF4J 2 as on PDI 11.1: the daemon ships it; on the Spark driver Spark gives its own. The PDI client plugin
+           does not ship SLF4J and uses only the 1.x API, so PDI 10.1's SLF4J serves it. -->
+      <dependency>
+        <groupId>org.slf4j</groupId>
+        <artifactId>slf4j-api</artifactId>
+        <version>2.0.12</version>
+      </dependency>
+      <!-- PDI 10.1 release 2.1.0 (versions from org.pentaho:pdi-release-bom:2.1.0). The 2.0.0 parents pin every
+           Pentaho artifact to 2.0.0, so the versions are listed here; an imported BOM would not win. -->
+      <dependency>
+        <groupId>org.pentaho</groupId>
+        <artifactId>pdi-engine-api</artifactId>
+        <version>2.1.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.pentaho</groupId>
+        <artifactId>pentaho-encryption-support</artifactId>
+        <version>2.0.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.pentaho.di</groupId>
+        <artifactId>pdi-ce</artifactId>
+        <version>2.1.0</version>
+        <type>zip</type>
+      </dependency>
+      <dependency>
+        <groupId>org.pentaho.di.plugins</groupId>
+        <artifactId>excel-plugins-core</artifactId>
+        <version>2.1.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.pentaho.di.plugins</groupId>
+        <artifactId>kettle-json-plugin-core</artifactId>
+        <version>2.1.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.pentaho.di.plugins</groupId>
+        <artifactId>meta-inject-plugins-impl</artifactId>
+        <version>2.1.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.pentaho.di.plugins</groupId>
+        <artifactId>pdi-avro-format-core</artifactId>
+        <version>2.1.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.pentaho.di.plugins</groupId>
+        <artifactId>pdi-core-plugins-impl</artifactId>
+        <version>2.1.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.pentaho.di.plugins</groupId>
+        <artifactId>pdi-engine-configuration-api</artifactId>
+        <version>${pdi.hooks.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.pentaho.di.plugins</groupId>
+        <artifactId>pdi-engine-configuration-impl</artifactId>
+        <version>${pdi.hooks.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.pentaho.di.plugins</groupId>
+        <artifactId>pentaho-metastore-locator-api</artifactId>
+        <version>2.1.0</version>
+      </dependency>
+      <dependency>
+        <groupId>org.pentaho.di.plugins</groupId>
+        <artifactId>pentaho-streaming-mqtt-plugin</artifactId>
+        <version>2.1.0</version>
+      </dependency>
+      <dependency>
+        <groupId>pentaho</groupId>
+        <artifactId>metastore</artifactId>
+        <version>2.0.0</version>
+      </dependency>
+      <dependency>
+        <groupId>pentaho</groupId>
+        <artifactId>pentaho-platform-api</artifactId>
+        <version>2.0.0</version>
+      </dependency>
+      <dependency>
+        <groupId>pentaho</groupId>
+        <artifactId>pentaho-s3-vfs</artifactId>
+        <version>2.0.0</version>
+      </dependency>
+      <dependency>
+        <groupId>pentaho</groupId>
+        <artifactId>pentaho-service-coordinator</artifactId>
+        <version>2.0.0</version>
+      </dependency>
+      <dependency>
+        <groupId>pentaho-kettle</groupId>
+        <artifactId>kettle-core</artifactId>
+        <version>${pdi.hooks.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>pentaho-kettle</groupId>
+        <artifactId>kettle-core</artifactId>
+        <version>${pdi.hooks.version}</version>
+        <classifier>tests</classifier>
+      </dependency>
+      <dependency>
+        <groupId>pentaho-kettle</groupId>
+        <artifactId>kettle-engine</artifactId>
+        <version>${pdi.hooks.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>pentaho-kettle</groupId>
+        <artifactId>kettle-engine</artifactId>
+        <version>${pdi.hooks.version}</version>
+        <classifier>tests</classifier>
+      </dependency>
+      <dependency>
+        <groupId>pentaho-kettle</groupId>
+        <artifactId>kettle-ui-swt</artifactId>
+        <version>${pdi.hooks.version}</version>
+      </dependency>
       <!-- SpringBoot BOM for dependency management -->
       <dependency>
         <groupId>org.springframework.boot</groupId>
@@ -272,4 +435,32 @@
       </plugins>
     </pluginManagement>
   </build>
+  <profiles>
+    <profile>
+      <!-- PDI 10.1 (crosswalk-data) needs a licence for KettleEnvironment.init, also in tests. Pass a development
+           licence with -Dpdi.test.license.file=<pentaho-kettle checkout>/license/src/test/resources/org/pentaho/di/license/dev-unbound.helixact
+           (it stays in the private PDI repository and is not copied here). -->
+      <id>pdi-test-license</id>
+      <activation>
+        <property>
+          <name>pdi.test.license.file</name>
+        </property>
+      </activation>
+      <build>
+        <pluginManagement>
+          <plugins>
+            <plugin>
+              <groupId>org.apache.maven.plugins</groupId>
+              <artifactId>maven-surefire-plugin</artifactId>
+              <configuration>
+                <systemPropertyVariables>
+                  <helix.license.file>${pdi.test.license.file}</helix.license.file>
+                </systemPropertyVariables>
+              </configuration>
+            </plugin>
+          </plugins>
+        </pluginManagement>
+      </build>
+    </profile>
+  </profiles>
 </project>

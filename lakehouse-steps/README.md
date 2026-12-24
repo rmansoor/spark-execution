@@ -42,8 +42,7 @@ no UTC flag, and the DuckDB step reads unflagged timestamps as wall-clock time i
 with INT96 timestamps from other Spark or Hive jobs therefore read differently on the two engines: Spark treats them
 as instants, DuckDB as local wall-clock time.
 
-parquet-plugin must be in `data-integration/plugins/` where the driver loads PDI, and it needs the PDI 11 fix of
-`getFields` (branch `fix/pdi11-getfields`): without it the input step declares no output fields on PDI 11.
+parquet-plugin must be in `data-integration/plugins/` where the driver loads PDI (PDI 10.1, see doc/pdi-10.1.md).
 
 ## Layout
 

@@ -238,10 +238,20 @@ public class TransMetaConverter {
     return ( nrEnabledOutHops == 0 && nrDisabledOutHops > 0 && nrInputHops == 0 );
   }
 
+  /**
+   * Text file input and output in PDI 10.1 still have the old client-side resolve(), which opens every path through
+   * PDI VFS (also s3a, gs, abfss and hdfs, so PDI would create its own S3 client: security fix SF-2). PDI 11 removed
+   * it (BACKLOG-45480), and the Spark driver translates pvfs, hc and s3 paths itself (FileUtil.translateUri).
+   */
+  static boolean resolvesOnTheDriver( StepMetaInterface smi ) {
+    return smi instanceof org.pentaho.di.trans.steps.fileinput.text.TextFileInputMeta
+      || smi instanceof org.pentaho.di.trans.steps.textfileoutput.TextFileOutputMeta;
+  }
+
   private static void resolveStepMetaResources( TransMeta transMeta ) {
     for ( StepMeta stepMeta : transMeta.getSteps() ) {
       StepMetaInterface smi = stepMeta.getStepMetaInterface();
-      if ( smi instanceof ResolvableResource ) {
+      if ( smi instanceof ResolvableResource && !resolvesOnTheDriver( smi ) ) {
         ResolvableResource resolvableMeta = (ResolvableResource) smi;
         resolvableMeta.resolve();
       }

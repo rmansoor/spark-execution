@@ -23,8 +23,8 @@
 
 package com.pentaho.di.engine.spark.driver;
 
-import org.pentaho.di.engine.api.remote.MessageDecoder;
-import org.pentaho.di.engine.api.remote.MessageEncoder;
+import com.pentaho.di.engine.spark.remote.MessageDecoder;
+import com.pentaho.di.engine.spark.remote.MessageEncoder;
 
 import jakarta.websocket.ClientEndpointConfig;
 import jakarta.websocket.Decoder;

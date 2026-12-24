@@ -35,8 +35,6 @@ import org.pentaho.di.connections.vfs.provider.ConnectionFileObject;
 import org.pentaho.di.core.KettleClientEnvironment;
 import org.pentaho.di.core.KettleEnvironment;
 import org.pentaho.di.core.Props;
-import org.pentaho.di.core.bowl.Bowl;
-import org.pentaho.di.core.bowl.DefaultBowl;
 import org.pentaho.di.core.exception.KettleException;
 import org.pentaho.di.core.exception.KettleMissingPluginsException;
 import org.pentaho.di.core.exception.KettleXMLException;
@@ -371,8 +369,6 @@ public class TransMetaConverterTest {
     when( repository.findDirectory( "public" ) ).thenReturn( repositoryDirectory );
     when( repository.loadTransformation( "trans-meta-converter-sub.ktr", repositoryDirectory, null, true,
       null ) ).thenReturn( transMeta );
-    Bowl bowl = DefaultBowl.getInstance();
-    when( repository.getBowl() ).thenReturn( bowl );
     parentTransMeta.setRepository( repository );
     parentTransMeta.setRepositoryDirectory( repositoryDirectory );
     parentTransMeta.setVariable( "Internal.Entry.Current.Directory", "public" );
@@ -469,7 +465,7 @@ public class TransMetaConverterTest {
   private static class TestMetaResolvableResource extends BaseStepMeta
     implements StepMetaInterface, ResolvableResource {
 
-    @Override public void resolve( Bowl bowl ) {
+    @Override public void resolve() {
     }
 
     @Override public void setDefault() {
