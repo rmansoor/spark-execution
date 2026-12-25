@@ -85,7 +85,7 @@ public class StepCapabilityRegistryTest {
 
   @Test
   public void nativeStepsListed() {
-    assertEquals( 37, registry.getNativeSteps().size() );
+    assertEquals( 39, registry.getNativeSteps().size() );
     assertTrue( registry.isNative( "filterrows" ) );
     assertFalse( registry.isNative( "XMLInputStream" ) );
     assertFalse( registry.isNative( null ) );
@@ -96,6 +96,9 @@ public class StepCapabilityRegistryTest {
     assertTrue( registry.isSparkOnly( "deltatableinput" ) );
     assertTrue( registry.isSparkOnly( "DeltaTableOutput" ) );
     assertFalse( registry.isSparkOnly( "CsvInput" ) );
+    // runs on both engines: DuckDB on the Kettle engine, a native operation on Spark
+    assertTrue( registry.isNative( "DuckDBParquetInput" ) );
+    assertFalse( registry.isSparkOnly( "DuckDBParquetInput" ) );
     assertFalse( registry.isSparkOnly( null ) );
     // a Spark-only step must have a native operation, or no engine could run it
     registry.getSparkOnlySteps().forEach( id -> assertTrue( id, registry.isNative( id ) ) );

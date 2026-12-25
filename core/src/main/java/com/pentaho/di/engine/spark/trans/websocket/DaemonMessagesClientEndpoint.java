@@ -28,8 +28,8 @@ import org.pentaho.di.core.exception.KettleException;
 import org.pentaho.di.core.variables.Variables;
 import org.pentaho.di.engine.api.remote.ExecutionRequest;
 import org.pentaho.di.engine.api.remote.Message;
-import org.pentaho.di.engine.api.remote.MessageDecoder;
-import org.pentaho.di.engine.api.remote.MessageEncoder;
+import com.pentaho.di.engine.spark.remote.MessageDecoder;
+import com.pentaho.di.engine.spark.remote.MessageEncoder;
 import org.pentaho.di.engine.api.remote.StopMessage;
 import org.pentaho.di.i18n.BaseMessages;
 

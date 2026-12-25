@@ -103,13 +103,8 @@ public class DeltaTableMetaTest {
 
   @Test
   public void inputDeclaresItsFields() throws Exception {
-    // the variant PDI 11 calls (TransMeta.getStepFields)
     RowMetaInterface row = new RowMeta();
-    inputMeta().getFields( org.pentaho.di.core.bowl.DefaultBowl.getInstance(), row, "orders", null, null, null, null,
-      null );
-    RowMetaInterface old = new RowMeta();
-    inputMeta().getFields( old, "orders", null, null, null, null, null );
-    assertEquals( Arrays.asList( row.getFieldNames() ), Arrays.asList( old.getFieldNames() ) );
+    inputMeta().getFields( row, "orders", null, null, null, null, null );
     assertEquals( Arrays.asList( "id", "amount", "day" ), Arrays.asList( row.getFieldNames() ) );
     assertEquals( ValueMetaInterface.TYPE_INTEGER, row.getValueMeta( 0 ).getType() );
     assertEquals( ValueMetaInterface.TYPE_DATE, row.getValueMeta( 2 ).getType() );

@@ -99,7 +99,7 @@ public class StopMessageEventHandlerTest {
   public void stopMessageWithFailureTest() throws MessageEventHandlerExecutionException {
     StopMessage stubStopMessage = StopMessage.builder()
       .reasonPhrase( "Stub Fail Message" )
-      .status( StopMessage.Status.FAILED )
+      .result( StopMessage.Status.FAILED )
       .requestUUID( this.id )
       .build();
 
@@ -116,7 +116,7 @@ public class StopMessageEventHandlerTest {
   public void stopMessageWithSessionKilledTest() throws MessageEventHandlerExecutionException {
     StopMessage stubStopMessage = StopMessage.builder()
       .reasonPhrase( "Stub Fail Message" )
-      .status( StopMessage.Status.SESSION_KILLED )
+      .result( StopMessage.Status.SESSION_KILLED )
       .requestUUID( this.id )
       .build();
 
@@ -129,7 +129,7 @@ public class StopMessageEventHandlerTest {
   public void stopMessageWithSuccessTest() throws MessageEventHandlerExecutionException {
     StopMessage stubStopMessage = StopMessage.builder()
       .reasonPhrase( "Stub Fail Message" )
-      .status( StopMessage.Status.SUCCESS )
+      .result( StopMessage.Status.SUCCESS )
       .requestUUID( this.id )
       .build();
 

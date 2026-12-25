@@ -19,7 +19,7 @@
     <dependency>
       <groupId>com.pentaho.di.engine.spark</groupId>
       <artifactId>spark-execution-core</artifactId>
-      <version>${pdi.version}</version>
+      <version>${project.version}</version>
       <scope>runtime</scope>
       <exclusions>
         <exclusion>

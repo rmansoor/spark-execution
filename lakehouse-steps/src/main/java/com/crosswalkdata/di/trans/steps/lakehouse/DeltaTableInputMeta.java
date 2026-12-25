@@ -26,7 +26,6 @@ package com.crosswalkdata.di.trans.steps.lakehouse;
 import org.pentaho.di.core.CheckResultInterface;
 import org.pentaho.di.core.Const;
 import org.pentaho.di.core.annotations.Step;
-import org.pentaho.di.core.bowl.Bowl;
 import org.pentaho.di.core.exception.KettleException;
 import org.pentaho.di.core.exception.KettlePluginException;
 import org.pentaho.di.core.exception.KettleStepException;
@@ -92,14 +91,6 @@ public class DeltaTableInputMeta extends LakehouseStepMeta {
     copy.fields = new ArrayList<>();
     fields.forEach( f -> copy.fields.add( f.clone() ) );
     return copy;
-  }
-
-  // PDI 11 calls the Bowl variant; older callers use the other one. Both describe the same row.
-  @Override
-  public void getFields( Bowl bowl, RowMetaInterface row, String origin, RowMetaInterface[] info, StepMeta nextStep,
-                         VariableSpace space, Repository repository, IMetaStore metaStore )
-    throws KettleStepException {
-    outputFields( row, origin );
   }
 
   @Override

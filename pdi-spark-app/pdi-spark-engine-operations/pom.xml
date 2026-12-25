@@ -48,7 +48,7 @@
     <dependency>
       <groupId>com.pentaho.di.engine.spark</groupId>
       <artifactId>pdi-engine-spark</artifactId>
-      <version>${pdi.version}</version>
+      <version>${project.version}</version>
       <exclusions>
         <exclusion>
           <groupId>javax.servlet</groupId>
@@ -92,18 +92,15 @@
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pentaho-metastore-locator-api</artifactId>
-      <version>${project.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pdi-avro-format-core</artifactId>
-      <version>${pdi.version}</version>
     </dependency>
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pentaho-streaming-mqtt-plugin</artifactId>
-      <version>${pdi.version}</version>
     </dependency>
     <dependency>
       <groupId>org.eclipse.paho</groupId>
@@ -129,13 +126,11 @@
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pdi-core-plugins-impl</artifactId>
-      <version>${pdi.version}</version>
     </dependency>
     <!-- tests compare JSON and Excel input with the Kettle engine; at runtime PDI provides these plugins -->
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>kettle-json-plugin-core</artifactId>
-      <version>${pdi.version}</version>
       <scope>test</scope>
       <exclusions>
         <exclusion>
@@ -156,6 +151,28 @@
       <version>${project.version}</version>
       <scope>test</scope>
     </dependency>
+    <!-- parquet-plugin (DuckDB Parquet steps), to compare its Kettle-engine results with the Spark operations.
+         Release 0.1.0 is a GitHub release (zip) only: install it with "mvn install -DskipTests
+         -Dduckdb.extensions.skip=true" at tag v0.1.0 of rmansoor/parquet-plugin (JDK 21: its SWT needs it). -->
+    <dependency>
+      <groupId>com.crosswalkdata.pdi</groupId>
+      <artifactId>parquet-plugin</artifactId>
+      <version>0.1.0</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.duckdb</groupId>
+      <artifactId>duckdb_jdbc</artifactId>
+      <!-- the version parquet-plugin 0.1.0 uses -->
+      <version>2.0.1.0</version>
+      <scope>test</scope>
+    </dependency>
     <!-- Same json-path / json-smart versions as plugins/kettle-json-plugin/lib in PDI 11.1. -->
     <dependency>
       <groupId>com.jayway.jsonpath</groupId>
@@ -172,7 +189,6 @@
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>excel-plugins-core</artifactId>
-      <version>${pdi.version}</version>
       <scope>test</scope>
       <exclusions>
         <exclusion>
@@ -245,24 +261,14 @@
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>meta-inject-plugins-impl</artifactId>
-      <version>${pdi.version}</version>
-    </dependency>
-
-    <dependency>
-      <groupId>com.pentaho.di.plugins</groupId>
-      <artifactId>google-cloud-storage-vfs-core</artifactId>
-      <version>${pdi.version}</version>
-      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>pentaho-kettle</groupId>
       <artifactId>kettle-engine</artifactId>
-      <version>${project.version}</version>
     </dependency>
     <dependency>
       <groupId>pentaho-kettle</groupId>
       <artifactId>kettle-core</artifactId>
-      <version>${project.version}</version>
       <classifier>tests</classifier>
       <scope>test</scope>
     </dependency>
@@ -273,7 +279,6 @@
     <dependency>
       <groupId>pentaho</groupId>
       <artifactId>pentaho-s3-vfs</artifactId>
-      <version>${project.version}</version>
       <scope>test</scope>
     </dependency>
 
@@ -281,7 +286,6 @@
     <dependency>
       <groupId>org.pentaho</groupId>
       <artifactId>pentaho-encryption-support</artifactId>
-      <version>${pdi.version}</version>
       <scope>test</scope>
     </dependency>
 

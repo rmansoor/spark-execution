@@ -26,7 +26,7 @@
     <dependency>
       <groupId>com.pentaho.di.engine.spark</groupId>
       <artifactId>pdi-websocket-daemon</artifactId>
-      <version>${pdi.version}</version>
+      <version>${project.version}</version>
     </dependency>
     <dependency>
       <groupId>org.hibernate</groupId>
@@ -54,7 +54,6 @@
     <dependency>
       <groupId>org.pentaho.di.plugins</groupId>
       <artifactId>pdi-avro-format-core</artifactId>
-      <version>${pdi.version}</version>
       <scope>provided</scope>
     </dependency>
     <dependency>
@@ -84,7 +83,6 @@
     <dependency>
       <groupId>org.pentaho</groupId>
       <artifactId>pentaho-encryption-support</artifactId>
-      <version>${pdi.version}</version>
     </dependency>
     <dependency>
       <groupId>com.pentaho.di.engine.spark</groupId>

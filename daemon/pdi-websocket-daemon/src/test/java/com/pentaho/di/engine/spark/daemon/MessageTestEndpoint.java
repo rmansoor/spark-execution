@@ -24,8 +24,8 @@
 package com.pentaho.di.engine.spark.daemon;
 
 import org.pentaho.di.engine.api.remote.Message;
-import org.pentaho.di.engine.api.remote.MessageDecoder;
-import org.pentaho.di.engine.api.remote.MessageEncoder;
+import com.pentaho.di.engine.spark.remote.MessageDecoder;
+import com.pentaho.di.engine.spark.remote.MessageEncoder;
 import org.pentaho.di.engine.api.remote.StopMessage;
 
 import jakarta.websocket.ClientEndpoint;

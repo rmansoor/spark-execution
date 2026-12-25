@@ -29,8 +29,6 @@ import org.pentaho.di.cluster.ClusterSchema;
 import org.pentaho.di.cluster.SlaveServer;
 import org.pentaho.di.core.Condition;
 import org.pentaho.di.core.ProgressMonitorListener;
-import org.pentaho.di.core.bowl.Bowl;
-import org.pentaho.di.core.bowl.DefaultBowl;
 import org.pentaho.di.core.database.DatabaseMeta;
 import org.pentaho.di.core.exception.KettleException;
 import org.pentaho.di.core.logging.LogChannelInterface;
@@ -43,7 +41,6 @@ import org.pentaho.di.repository.IRepositoryService;
 import org.pentaho.di.repository.IUser;
 import org.pentaho.di.repository.ObjectId;
 import org.pentaho.di.repository.Repository;
-import org.pentaho.di.repository.RepositoryBowl;
 import org.pentaho.di.repository.RepositoryDirectoryInterface;
 import org.pentaho.di.repository.RepositoryElementInterface;
 import org.pentaho.di.repository.RepositoryElementMetaInterface;
@@ -206,7 +203,7 @@ public class TransformationRepository implements Repository, Serializable {
     throw new SparkEngineException( NOT_IMPLEMENTED_MSG );
   }
 
-  @Override public void readTransSharedObjects( TransMeta transMeta ) throws KettleException {
+  @Override public SharedObjects readTransSharedObjects( TransMeta transMeta ) throws KettleException {
     throw new SparkEngineException( NOT_IMPLEMENTED_MSG );
   }
 
@@ -236,7 +233,7 @@ public class TransformationRepository implements Repository, Serializable {
     throw new SparkEngineException( NOT_IMPLEMENTED_MSG );
   }
 
-  @Override public void readJobMetaSharedObjects( JobMeta jobMeta ) throws KettleException {
+  @Override public SharedObjects readJobMetaSharedObjects( JobMeta jobMeta ) throws KettleException {
     throw new SparkEngineException( NOT_IMPLEMENTED_MSG );
   }
 
@@ -642,10 +639,5 @@ public class TransformationRepository implements Repository, Serializable {
 
   @Override public IUnifiedRepository getUnderlyingRepository() {
     throw new SparkEngineException( NOT_IMPLEMENTED_MSG );
-  }
-
-  @Override
-  public Bowl getBowl() {
-    return DefaultBowl.getInstance();
   }
 }
