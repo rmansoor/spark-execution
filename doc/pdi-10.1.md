@@ -1,7 +1,9 @@
 # Building and running on PDI 10.1
 
-Kettle on Spark targets PDI 10.1: the crosswalk-data/pentaho-kettle line `10.1-jdk21-cve`, released by
-crosswalk-data/pdi-build. It runs on Java 17 and 21.
+Kettle on Spark targets PDI **3.x**: PDI 10.1 with the plugin hooks of CWDI-422. It is the crosswalk-data/pentaho-kettle
+branch `10.1-spark`, released by crosswalk-data/pdi-build (line `10.1-spark`; first release 3.0.0, GitHub release
+`pdi-3.0.0`). It runs on Java 17 and 21. PDI 2.x (line 10.1) has no hooks; there the plugin logs one message and does
+not offer Spark.
 
 ## Build
 
@@ -15,13 +17,14 @@ GITHUB_TOKEN=<token with read:packages> mvn install \
 - **Licence for tests:** PDI 10.1 checks for a licence in `KettleEnvironment.init`, so tests need one. The
   `pdi-test-license` profile passes it as `helix.license.file` when `pdi.test.license.file` is set. The development
   licence stays in the private PDI repository and is not copied here.
-- **Versions:** `pdi.version` is the release (2.1.0). The root POM lists each Pentaho artifact's version from
-  `org.pentaho:pdi-release-bom:2.1.0`. The release's parents (2.0.0) pin every Pentaho artifact to 2.0.0, so an
+- **Versions:** `pdi.version` is the release (3.0.0). The root POM lists each Pentaho artifact's version from
+  `org.pentaho:pdi-release-bom:3.0.0`. The release's parents (2.0.0) pin every Pentaho artifact to 2.0.0, so an
   imported BOM would not win.
-- **Hooks:** `pdi.hooks.version` is used for kettle-core, kettle-engine, kettle-ui-swt and engine-configuration,
-  which need the plugin hooks of CWDI-422 (branch `feature/ael-plugin-hooks` of crosswalk-data/pentaho-kettle). Until
-  pdi-build releases that branch, build it locally (`mvn install -DskipTests -pl core,engine,ui,plugins/engine-configuration/api,plugins/engine-configuration/impl`)
-  and keep the default `10.1.0.0-SNAPSHOT`. After the release, set it to that release.
+- **Hooks:** kettle-core, kettle-engine, kettle-ui-swt and pdi-engine-configuration-api/-impl 3.0.0 have the plugin
+  hooks of CWDI-422; no local PDI build is needed.
+- **parquet-plugin** (the parity tests of the DuckDB Parquet operations): release 0.1.0 is a GitHub release (zip)
+  only. Install it with `mvn install -DskipTests -Dduckdb.extensions.skip=true` at tag v0.1.0 of
+  rmansoor/parquet-plugin, on JDK 21 (its SWT 3.135 needs it).
 
 ## What changed for 10.1
 
@@ -53,13 +56,12 @@ GITHUB_TOKEN=<token with read:packages> mvn install \
 
 ## Tests on PDI 10.1
 
-All modules pass, apart from the 8 `KubernetesSparkUtilsTest` failures that fail the same way on PDI 11.1. The
+Built against PDI 3.0.0 on 25 Dec 2026: all modules pass, apart from the 8 `KubernetesSparkUtilsTest` failures that fail the same way on PDI 11.1. The
 counts are: spark-step-capabilities 8, core 71, lakehouse-steps 6, pdi-engine-spark 222, pdi-spark-driver 70,
 pdi-spark-engine-operations 374, pdi-websocket-daemon 1274.
 
 ## Open
 
-- **pdi-build release:** a release with CWDI-422, after which `pdi.hooks.version` moves to it.
 - **Kubernetes image:** a new image from the PDI 10.1 client, then the end-to-end and benchmark runs again.
 - **Driver class path:**
   - PDI 10.1's `lib` has slf4j-api 1.7.12 and Spark has 2.0.16. Check which one the driver uses.
