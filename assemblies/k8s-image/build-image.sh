@@ -6,7 +6,7 @@
 # (by default the builder packs the whole ~/.pentaho folder, including saved connections, into the metastore zip).
 set -euo pipefail
 SRC="$(cd "${1:?folder with the spark-app-builder output}" && pwd)"
-TAG="${2:-pdi-spark:11.1}"
+TAG="${2:-pdi-spark:3.0.0}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CTX="$(mktemp -d)"
 trap 'rm -rf "$CTX"' EXIT

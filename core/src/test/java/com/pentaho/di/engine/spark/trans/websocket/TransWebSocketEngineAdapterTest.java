@@ -132,6 +132,38 @@ public class TransWebSocketEngineAdapterTest {
   }
 
   @Test
+  public void parametersOfTheTransformationCanBeSet() throws Exception {
+    TransMeta transMeta = new TransMeta( getClass().getResource( "grid-to-subtrans.ktr" ).getPath() );
+    transMeta.addParameterDefinition( "OUTPUT_DIR", "/tmp", "Folder for result.csv" );
+    TransWebSocketEngineAdapter adapter = new TransWebSocketEngineAdapter( transMeta, "", -1, false );
+    // what Pan does with -param:OUTPUT_DIR=/data/out (PanCommandExecutor.configureParameters)
+    assertTrue( java.util.Arrays.asList( adapter.listParameters() ).contains( "OUTPUT_DIR" ) );
+    adapter.setParameterValue( "OUTPUT_DIR", "/data/out" );
+    adapter.getTransMeta().setParameterValue( "OUTPUT_DIR", "/data/out" );
+    adapter.prepareExecution( new String[] {} );
+    assertEquals( "/data/out", adapter.getTransMeta().getVariable( "OUTPUT_DIR" ) );
+  }
+
+  @Test
+  public void runningFromStartUntilTheRunEnds() throws Exception {
+    TransMeta transMeta = new TransMeta( getClass().getResource( "grid-to-subtrans.ktr" ).getPath() );
+    DaemonMessagesClientEndpoint daemonEndpoint = mock( DaemonMessagesClientEndpoint.class );
+    TransWebSocketEngineAdapter adapter =
+      new TransWebSocketEngineAdapter( transMeta, "", -1, false ) {
+        @Override public DaemonMessagesClientEndpoint getDaemonEndpoint() throws KettleException {
+          return daemonEndpoint;
+        }
+      };
+    adapter.prepareExecution( new String[] {} );
+    assertFalse( "not running before the request is sent", adapter.isRunning() );
+    adapter.startThreads();
+    assertTrue( "running once the request is sent (Pan waits only then)", adapter.isRunning() );
+    adapter.finishProcess( true );
+    assertFalse( "not running once the run ended", adapter.isRunning() );
+    adapter.closeSessionMonitor();
+  }
+
+  @Test
   public void testSafeStopStaysRunningUntilStopped() throws Exception {
     TransMeta transMeta = new TransMeta( getClass().getResource( "grid-to-subtrans.ktr" ).getPath() );
     DaemonMessagesClientEndpoint daemonEndpoint = mock( DaemonMessagesClientEndpoint.class );

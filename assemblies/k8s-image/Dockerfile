@@ -4,8 +4,9 @@ ARG SPARK_IMAGE=apache/spark:4.0.1
 FROM ${SPARK_IMAGE}
 
 USER root
-# PDI 11.1 needs commons-lang3 3.18 (ObjectUtils.getIfNull). Spark 4.0.1 ships 3.17, which loads first and makes
-# Kettle fail to start with NoSuchMethodError. 3.18 is a compatible minor release, so Spark keeps working.
+# PDI needs a newer commons-lang3 than Spark 4.0.1's 3.17 (PDI 3.0.0 ships 3.20.0; 11.1 needed 3.18 for
+# ObjectUtils.getIfNull). 3.17 loads first and Kettle fails with NoSuchMethodError. PDI's jar is a compatible minor
+# release, so Spark keeps working.
 RUN rm -f /opt/spark/jars/commons-lang3-3.17.0.jar
 COPY commons-lang3.jar /opt/spark/jars/commons-lang3-pdi.jar
 # Optional connectors for Spark itself, for example hadoop-aws and the AWS SDK bundle for s3a:// (EXTRA_JARS).
