@@ -22,8 +22,10 @@ nohup "$BASH5" ./daemon.sh start > "$E/daemon-start.log" 2>&1 < /dev/null &
 for i in $(seq 1 30); do lsof -nP -iTCP:53000 -sTCP:LISTEN >/dev/null && break; sleep 2; done
 rm -f "$E"/output/result*
 cd "$E/data-integration"
-export KETTLE_HOME="$E/kettle-home" PENTAHO_DI_JAVA_OPTIONS="-Xmx2g -DPENTAHO_METASTORE_FOLDER=$E/metastore"
-./pan.sh -file="$KTR" -runConfig=kind -level=Basic -param:OUTPUT_DIR="$OUT_PARAM" > "$E/pan.log" 2>&1
+LIC=$(grep '^# licence: ' "$E/bundle/data-integration/spark-execution-daemon/config/application.properties" | tail -1 | cut -c12-)
+export KETTLE_HOME="$E/kettle-home" PENTAHO_DI_JAVA_OPTIONS="-Xmx2g -DPENTAHO_METASTORE_FOLDER=$E/metastore -Dhelix.license.file=$LIC"
+# -runconfig: PDI 3.x's Pan option (CWDI-422); PDI 11.1 calls it -runConfig
+./pan.sh -file="$KTR" -runconfig=kind -level=Basic -param:OUTPUT_DIR="$OUT_PARAM" > "$E/pan.log" 2>&1
 rc=$?
 echo "mode: $MODE, pan exit code: $rc (log: $E/pan.log, daemon log: $E/bundle/data-integration/spark-execution-daemon/logs/daemon.log)"
 kubectl --context kind-pdi-spark -n pdi-spark get pods

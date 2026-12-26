@@ -108,11 +108,18 @@ public class TransWebSocketEngineAdapter extends Trans {
   private boolean cancelling = false;
   //completion signal used to wait until Transformation is finished
   private CountDownLatch transFinishedSignal = new CountDownLatch( 1 );
+  /** Set once the request is sent ({@link #startThreads()}); see {@link #isRunning()}. */
+  private volatile boolean started = false;
   private AtomicInteger errors = new AtomicInteger();
 
   public TransWebSocketEngineAdapter( TransMeta transMeta, String host, int port, boolean ssl ) {
     transformation = TransMetaConverter.convert( transMeta );
     this.transMeta = transMeta;
+    // the transformation's parameters, as Trans( TransMeta ) copies them: Pan and the Transformation job entry set
+    // only the values of parameters listParameters() names (with none, -param:X=... was dropped and X kept its default)
+    if ( transMeta.listParameters() != null ) { // a mock may have none
+      copyParametersFrom( transMeta );
+    }
     this.messageEventService = new MessageEventService();
     this.host = host;
     this.port = port;
@@ -406,6 +413,7 @@ public class TransWebSocketEngineAdapter extends Trans {
 
   @Override public void startThreads() throws KettleException {
     getDaemonEndpoint().sendMessage( executionRequest );
+    started = true;
     //let's start the session monitor
     startSessionMonitor();
   }
@@ -463,6 +471,15 @@ public class TransWebSocketEngineAdapter extends Trans {
         getLogChannel().logDebug( "Session Monitor shutdown." );
       }
     }
+  }
+
+  /**
+   * Running from the moment the request is sent until the run ends. The Kettle engine's flag is never set here (this
+   * class does not start Kettle's step threads), and callers wait only while a transformation runs: PDI 10.1's Pan,
+   * for one, would print "Finished" and exit 0 before the daemon even had the request.
+   */
+  @Override public boolean isRunning() {
+    return started && !isFinished();
   }
 
   @Override public void waitUntilFinished() {

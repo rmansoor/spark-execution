@@ -12,9 +12,6 @@
   <artifactId>pdi-websocket-daemon</artifactId>
 
   <properties>
-    <!-- Tomcat 10 (jakarta) as on PDI 11.1; the PDI 10.1 parents (2.0.0) set 9.0.86 -->
-    <tomcat.version>10.1.59</tomcat.version>
-    <jakarta.servlet.version>6.0.0</jakarta.servlet.version>
     <mockito-ael.version>3.12.4</mockito-ael.version>
   </properties>
 

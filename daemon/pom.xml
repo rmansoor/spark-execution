@@ -12,6 +12,14 @@
   <artifactId>daemon</artifactId>
   <packaging>pom</packaging>
 
+  <properties>
+    <!-- The daemon runs on Tomcat 10.1 (Spring Boot 3). Set here, not only in pdi-websocket-daemon: the daemon
+         assembly inherits from this pom, and without it the parent's Tomcat 9.0.86 ends up in its lib/ next to
+         10.1 jars (the daemon then fails to start: UDecoder has no ALLOW_ENCODED_SLASH). -->
+    <tomcat.version>10.1.59</tomcat.version>
+    <jakarta.servlet.version>6.0.0</jakarta.servlet.version>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>org.apache.tomcat</groupId>
