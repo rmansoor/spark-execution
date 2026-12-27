@@ -49,16 +49,18 @@ read with Spark's CSV reader in 128 MB splits, so it is already distributed (2 t
 | taxi-pg-borough | 9,554,778 (+265 zones) | 2,348 s | Yes: all 8 boroughs equal the plain Spark join, trip counts and revenue to the cent |
 | taxi-pg-load | 2,964,617 | 1,052 s | Yes: from an emptied table, 2,964,617 rows and a `total_amount` sum of 79,456,198.67, both equal to the CSV |
 
-- The times are 4 to 14 times those of 11.1 (216 s, 250 s, 105 s). Most of the difference is waiting for pods, not
-  processing: the driver pod took 4 to 5 minutes to start and the executors 4 to 9 more, because the cluster had just
+- The times are 4 to 14 times those of 11.1 (216 s, 250 s, 105 s). Part of the difference was the triple read above
+  (fixed in #7), part was waiting for pods: the driver pod took 4 to 5 minutes to start and the executors 4 to 9 more, because the cluster had just
   been restarted and unpacked a 4.75 GB image, and the laptop was busy with other builds. The Spark stages themselves
   were of the same order as on 11.1. This is not a throughput figure, and a run on a warm cluster should be repeated
   before the times are quoted anywhere.
-- Open: Pan's step summary for the S3 run says the input step processed 28,664,293 lines, about 3 times the 9,554,778
-  rows. The results are right, so the data was not read three times; why the counter is high is not explained.
-- `run.sh` stops the previous daemon and refuses to start while port 53000 is still held. Right after a run the
-  daemon can take a few seconds to exit: a second `run.sh` started at once failed that check and did not run
-  (Pan was not started). Wait a moment and run it again.
+- Pan's step summary for the S3 run said the input step processed 28,664,293 lines. The Spark event log shows why: the
+  input **was** read from S3 three times. Debug-only `show()` (group by) and `count()` (sort) calls ran on every run,
+  and nothing is cached, so each recomputed the input. The step counter summed the reads: 3 x 9,554,757 + 22 rows from
+  a `show()`. Fixed in #7: one scan, a step count of 9,554,757, the same result, and 679 s instead of 2,017 s on a
+  warm cluster. Earlier this note claimed the data was not read three times; that was wrong.
+- `run.sh` stopped the previous daemon, waited 3 s and refused to start while port 53000 was still held. A daemon can
+  take longer to exit, so a run sometimes did not start at all (Pan was not started). #7 makes `run.sh` wait up to 60 s.
 - Cluster mode needs `LICENSE_FILE` for `setup.sh` (see the parent README).
 
 ## Findings
