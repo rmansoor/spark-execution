@@ -41,6 +41,26 @@ Rerun on the same setup after the bundle and client changes of 2026-12-23: 231 s
 Wall time includes the daemon restart, pod start and Kettle start in each pod (about 40 to 60 s per run). The input is
 read with Spark's CSV reader in 128 MB splits, so it is already distributed (2 to 4 partitions here).
 
+## Result on PDI 3.0.0 (2026-12-27, cluster mode, same laptop and sizes, image with hadoop-aws 3.4.1 and the AWS SDK bundle)
+
+| Transformation | Rows in | Wall time (Pan start to end) | Correct |
+|---|---|---|---|
+| taxi-s3-summary | 9,554,778 | 1,309 s | Yes: the 5 payment types equal a plain Spark query on the same files (9,211,232 filtered trips; counts, fare totals and averages identical, one last float digit differs) |
+| taxi-pg-borough | 9,554,778 (+265 zones) | 2,348 s | Yes: all 8 boroughs equal the plain Spark join, trip counts and revenue to the cent |
+| taxi-pg-load | 2,964,617 | 1,052 s | Yes: from an emptied table, 2,964,617 rows and a `total_amount` sum of 79,456,198.67, both equal to the CSV |
+
+- The times are 4 to 14 times those of 11.1 (216 s, 250 s, 105 s). Most of the difference is waiting for pods, not
+  processing: the driver pod took 4 to 5 minutes to start and the executors 4 to 9 more, because the cluster had just
+  been restarted and unpacked a 4.75 GB image, and the laptop was busy with other builds. The Spark stages themselves
+  were of the same order as on 11.1. This is not a throughput figure, and a run on a warm cluster should be repeated
+  before the times are quoted anywhere.
+- Open: Pan's step summary for the S3 run says the input step processed 28,664,293 lines, about 3 times the 9,554,778
+  rows. The results are right, so the data was not read three times; why the counter is high is not explained.
+- `run.sh` stops the previous daemon and refuses to start while port 53000 is still held. Right after a run the
+  daemon can take a few seconds to exit: a second `run.sh` started at once failed that check and did not run
+  (Pan was not started). Wait a moment and run it again.
+- Cluster mode needs `LICENSE_FILE` for `setup.sh` (see the parent README).
+
 ## Findings
 
 - Spark's image has no S3 connector. `assemblies/k8s-image/build-image.sh` now takes `EXTRA_JARS` (hadoop-aws 3.4.1
