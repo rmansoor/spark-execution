@@ -244,7 +244,14 @@ public abstract class BaseGroupBySparkOperation extends BaseSparkOperation {
     LOG.logDebug( BaseMessages.getString( PKG, SUCCESSFULLY_REGISTERED_COUNT, udafCount ) );
   }
 
+  /**
+   * Row-level logging only. {@code show()} runs a Spark job over everything upstream: on every run it made the group
+   * by compute its output once more than needed (for a file input, a full read), only to print a table to stdout.
+   */
   protected void logDataFrame( Dataset<org.apache.spark.sql.Row> dataFrame, String message ) {
+    if ( !LOG.isRowLevel() ) {
+      return;
+    }
     LOG.logRowlevel( BaseMessages.getString( PKG, DATAFRAME_SCHEMA, message ) );
     dataFrame.printSchema();
     LOG.logRowlevel( BaseMessages.getString( PKG, DATAFRAME_TABLE, message ) );

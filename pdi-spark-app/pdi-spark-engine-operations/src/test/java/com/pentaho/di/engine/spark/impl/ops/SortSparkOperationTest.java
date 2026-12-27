@@ -98,4 +98,36 @@ public class SortSparkOperationTest extends BaseSparkTest {
     Matcher<Dataset<Row>> matcher = matchDataset( emacs, intellijB, intellij, upperVim, lowerVim );
     verify( subscriber ).setDatasetOutput( argThat( matcher ) );
   }
+
+  /** apply() only plans: a Spark job here would compute the input once more (a full read, for a file input). */
+  @Test
+  public void applyRunsNoSparkJob() throws Exception {
+    TransMeta transMeta = getTransMeta( "simpleSort.ktr" );
+    Transformation transformation = TransMetaConverter.convert( transMeta );
+    String id = "Sort rows";
+    Operation operation = new Operation( id, (org.pentaho.di.engine.model.Transformation) transformation );
+    SparkOperation sparkOperation = SortSparkOperation.factory()
+      .getOperation( operation, transformation, transMeta.findStep( id ), javaSparkContext, executionContext );
+    Subscriber subscriber = mock( Subscriber.class );
+    doReturn( new MetricsAccumulator( javaSparkContext, "operationID" ) ).when( subscriber ).getMetricsAccumulator();
+    StructType structType = new StructTypeMapper( MetaHelper.getRowMeta( transMeta, id ) ).schema();
+    Dataset<Row> ds = sparkSession.createDataFrame(
+      Arrays.asList( RowFactory.create( "vim", 1L, "a", date( "01-02-12" ) ) ), structType );
+    when( subscriber.getDatasetInput() ).thenReturn( Optional.of( ds ) );
+
+    java.util.concurrent.atomic.AtomicInteger jobs = new java.util.concurrent.atomic.AtomicInteger();
+    org.apache.spark.scheduler.SparkListener listener = new org.apache.spark.scheduler.SparkListener() {
+      @Override public void onJobStart( org.apache.spark.scheduler.SparkListenerJobStart jobStart ) {
+        jobs.incrementAndGet();
+      }
+    };
+    javaSparkContext.sc().addSparkListener( listener );
+    try {
+      sparkOperation.apply( subscriber );
+      javaSparkContext.sc().listenerBus().waitUntilEmpty();
+    } finally {
+      javaSparkContext.sc().removeSparkListener( listener );
+    }
+    org.junit.Assert.assertEquals( "Spark jobs started by apply()", 0, jobs.get() );
+  }
 }

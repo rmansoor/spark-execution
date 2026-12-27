@@ -209,8 +209,10 @@ public class TransExecutorSparkOperation extends BaseSparkOperation {
     try {
       metricsAccumulator = subscriber.getMetricsAccumulator();
       Dataset<Row> input = subscriber.getDatasetInput().orElse( this.emptyDataset() );
-      long inputRowCount = input.count();
-      LOG.logDebug( BaseMessages.getString( PKG, INPUT_DATASET_CONTAINS, inputRowCount ) );
+      // count() runs a Spark job over everything upstream: only when debug logging is on
+      if ( LOG.isDebug() ) {
+        LOG.logDebug( BaseMessages.getString( PKG, INPUT_DATASET_CONTAINS, input.count() ) );
+      }
 
       Optional<String> outputRowsStep = Optional.ofNullable( transExecutorMeta.getOutputRowsSourceStep() );
       Optional<String> resultFilesStep = Optional.ofNullable( transExecutorMeta.getResultFilesTargetStep() );
@@ -343,8 +345,9 @@ public class TransExecutorSparkOperation extends BaseSparkOperation {
       }
 
       LOG.logDebug( BaseMessages.getString( PKG, SETTING_INITIAL_DATASET ) );
-      long inputRowCount = dataset.count();
-      LOG.logRowlevel( BaseMessages.getString( PKG, INITIAL_DATASET_CONTAINS, inputRowCount ) );
+      if ( LOG.isRowLevel() ) { // count() runs a Spark job over everything upstream
+        LOG.logRowlevel( BaseMessages.getString( PKG, INITIAL_DATASET_CONTAINS, dataset.count() ) );
+      }
       subTransContext.setInitialDataset( dataset );
 
       LOG.logRowlevel( BaseMessages.getString( PKG, INITIALIZING_SUBSCRIBER_CONTEXT ) );
