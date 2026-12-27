@@ -149,9 +149,11 @@ public class RowsToResultSparkOperation extends BaseSparkOperation {
       output = inputDataset.get();
       LOG.logDebug( BaseMessages.getString( PKG, INPUT_DATASET_RETRIEVED ) );
 
-      // Count rows for logging (this materializes the dataset)
-      long rowCount = output.count();
-      LOG.logDebug( BaseMessages.getString( PKG, PROCESSING_ROWS, rowCount ) );
+      // Count rows for logging (this materializes the dataset): only when debug logging is on
+      long rowCount = LOG.isDebug() ? output.count() : -1;
+      if ( LOG.isDebug() ) {
+        LOG.logDebug( BaseMessages.getString( PKG, PROCESSING_ROWS, rowCount ) );
+      }
 
       LOG.logRowlevel( BaseMessages.getString( PKG, SETTING_FINAL_DATASET ) );
       sparkEngineContext.setFinalDataset( output );
@@ -163,7 +165,9 @@ public class RowsToResultSparkOperation extends BaseSparkOperation {
 
       long duration = System.currentTimeMillis() - startTime;
       LOG.logDebug( BaseMessages.getString( PKG, APPLY_COMPLETED_SUCCESSFULLY, duration ) );
-      LOG.logDebug( BaseMessages.getString( PKG, RESULT_CONTAINS_ROWS, rowCount ) );
+      if ( LOG.isDebug() ) {
+        LOG.logDebug( BaseMessages.getString( PKG, RESULT_CONTAINS_ROWS, rowCount ) );
+      }
 
     } catch ( Exception e ) {
       long duration = System.currentTimeMillis() - startTime;

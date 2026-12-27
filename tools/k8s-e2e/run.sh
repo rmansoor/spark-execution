@@ -13,7 +13,9 @@ BASH5="${BASH5:-$(command -v /opt/homebrew/bin/bash || command -v bash)}"
 export SPARK_HOME="$E/spark-4.0.1"
 kubectl --context kind-pdi-spark -n pdi-spark delete pods --all --wait=false >/dev/null 2>&1
 cd "$E/bundle/data-integration/spark-execution-daemon"
-"$BASH5" ./daemon.sh stop >/dev/null 2>&1; sleep 3
+"$BASH5" ./daemon.sh stop >/dev/null 2>&1
+# the stopped daemon needs a few seconds to let go of its port: wait up to 60 s before calling it another daemon
+for i in $(seq 1 30); do lsof -nP -iTCP:53000 -sTCP:LISTEN >/dev/null || break; sleep 2; done
 if lsof -nP -iTCP:53000 -sTCP:LISTEN >/dev/null; then
   echo "Port 53000 is still in use (another daemon?): $(lsof -nP -t -iTCP:53000 -sTCP:LISTEN | tr '\n' ' ')" >&2
   exit 2

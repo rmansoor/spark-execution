@@ -205,8 +205,10 @@ public class AvroInputSparkOperation extends BaseSparkOperation {
       LOG.logRowlevel( BaseMessages.getString( PKG, OUTPUT_STRUCT_TYPE_CREATED, structType.fields().length ) );
 
       Dataset<Row> result = rowDataset.mapPartitions( function, Encoders.row( structType ) );
-      long recordCount = result.count();
-      LOG.logDebug( BaseMessages.getString( PKG, PROCESSING_COMPLETED, recordCount ) );
+      // count() runs a Spark job over everything upstream (a full read here): only when debug logging is on
+      if ( LOG.isDebug() ) {
+        LOG.logDebug( BaseMessages.getString( PKG, PROCESSING_COMPLETED, result.count() ) );
+      }
 
       return result;
 
