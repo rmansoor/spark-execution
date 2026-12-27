@@ -49,7 +49,11 @@ read with Spark's CSV reader in 128 MB splits, so it is already distributed (2 t
 | taxi-pg-borough | 9,554,778 (+265 zones) | 2,348 s | Yes: all 8 boroughs equal the plain Spark join, trip counts and revenue to the cent |
 | taxi-pg-load | 2,964,617 | 1,052 s | Yes: from an emptied table, 2,964,617 rows and a `total_amount` sum of 79,456,198.67, both equal to the CSV |
 
-- The times are 4 to 14 times those of 11.1 (216 s, 250 s, 105 s). Part of the difference was the triple read above
+- **Rerun with #7, warm cluster (2026-12-27, afternoon):** taxi-s3-summary 679 s, taxi-pg-borough 855 s,
+  taxi-pg-load 404 s, all correct again from emptied tables, each input read once. That is still about 3 to 4 times
+  the 11.1 times (216 s, 250 s, 105 s) with the same pod sizes. The laptop ran about 15 other containers (another
+  stack) during these runs; I have not measured how much that accounts for, so the cause of the rest is open.
+- The first times below are 4 to 14 times those of 11.1 (216 s, 250 s, 105 s). Part of the difference was the triple read above
   (fixed in #7), part was waiting for pods: the driver pod took 4 to 5 minutes to start and the executors 4 to 9 more, because the cluster had just
   been restarted and unpacked a 4.75 GB image, and the laptop was busy with other builds. The Spark stages themselves
   were of the same order as on 11.1. This is not a throughput figure, and a run on a warm cluster should be repeated
