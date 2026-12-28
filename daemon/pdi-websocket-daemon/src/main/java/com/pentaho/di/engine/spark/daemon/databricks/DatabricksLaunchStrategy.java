@@ -47,8 +47,9 @@ import java.util.concurrent.TimeUnit;
  * {@code websocketURL} must be reachable from the Databricks cluster (design 6.5).
  * <p>
  * Not covered yet: how the driver gets its PDI folder (plugins, the executor assembly) on the cluster. On YARN and
- * Kubernetes that is spark.archives or the image; on Databricks it needs the artifact stager (CWDI-293) and a real
- * cluster to confirm (spike S1).
+ * Kubernetes that is spark.archives or the image; on Databricks {@link ArtifactStager} (CWDI-293) puts the bundle,
+ * the driver jar and an init script on a volume, but this strategy does not call it or add the init script yet, and
+ * a real classic cluster has to confirm the layout (spike S1).
  */
 public class DatabricksLaunchStrategy implements SparkLaunchStrategy {
   private static final Logger LOG = LoggerFactory.getLogger( DatabricksLaunchStrategy.class );
