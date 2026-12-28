@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<!-- No HDFS: Spark stages its files on the local file system, which the container mounts at the same path. -->
+<configuration>
+  <property><name>fs.defaultFS</name><value>file:///</value></property>
+</configuration>

@@ -249,11 +249,11 @@ public abstract class BaseUniqueRowsSparkOperation extends BaseSparkOperation {
     long startTime = System.currentTimeMillis();
     outputUniqueRowsDataFrame = spark.sql( sqlQuery );
 
-    // Trigger action to get row count for logging
-    long uniqueRowCount = outputUniqueRowsDataFrame.count();
-    long elapsedTime = System.currentTimeMillis() - startTime;
-
-    LOG.logDebug( BaseMessages.getString( PKG, MSG_UNIQUE_ROWS_QUERY_EXECUTED, uniqueRowCount, elapsedTime ) );
+    // count() runs the query over everything upstream: only when debug logging is on
+    if ( LOG.isDebug() ) {
+      long uniqueRowCount = outputUniqueRowsDataFrame.count();
+      LOG.logDebug( BaseMessages.getString( PKG, MSG_UNIQUE_ROWS_QUERY_EXECUTED, uniqueRowCount, System.currentTimeMillis() - startTime ) );
+    }
 
     this.logDataFrame( outputUniqueRowsDataFrame, BaseMessages.getString( PKG, MSG_DATAFRAME_SCHEMA_OUTGOING_ROWS ) );
 
@@ -275,11 +275,11 @@ public abstract class BaseUniqueRowsSparkOperation extends BaseSparkOperation {
     long startTime = System.currentTimeMillis();
     outputDuplicateRowsDataFrame = spark.sql( sqlQuery );
 
-    // Trigger action to get row count for logging
-    long duplicateRowCount = outputDuplicateRowsDataFrame.count();
-    long elapsedTime = System.currentTimeMillis() - startTime;
-
-    LOG.logDebug( BaseMessages.getString( PKG, MSG_DUPLICATE_ROWS_QUERY_EXECUTED, duplicateRowCount, elapsedTime ) );
+    // count() runs the query over everything upstream: only when debug logging is on
+    if ( LOG.isDebug() ) {
+      long duplicateRowCount = outputDuplicateRowsDataFrame.count();
+      LOG.logDebug( BaseMessages.getString( PKG, MSG_DUPLICATE_ROWS_QUERY_EXECUTED, duplicateRowCount, System.currentTimeMillis() - startTime ) );
+    }
 
     this.logDataFrame( outputDuplicateRowsDataFrame, BaseMessages.getString( PKG, MSG_DATAFRAME_SCHEMA_REJECTED_ROWS ) );
 
@@ -287,6 +287,9 @@ public abstract class BaseUniqueRowsSparkOperation extends BaseSparkOperation {
   }
 
   protected void logDataFrame( Dataset<org.apache.spark.sql.Row> dataFrame, String message ) {
+    if ( !LOG.isRowLevel() ) {
+      return; // show() would run a Spark job over everything upstream
+    }
     LOG.logRowlevel( BaseMessages.getString( PKG, MSG_DATAFRAME_SCHEMA, message ) );
     dataFrame.printSchema();
     LOG.logRowlevel( BaseMessages.getString( PKG, MSG_DATAFRAME_TABLE, message ) );

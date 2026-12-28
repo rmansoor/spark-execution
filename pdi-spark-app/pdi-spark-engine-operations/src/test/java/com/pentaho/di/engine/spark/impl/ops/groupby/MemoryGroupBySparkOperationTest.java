@@ -91,6 +91,38 @@ public class MemoryGroupBySparkOperationTest extends BaseSparkTest {
     verify( subscriber ).setDatasetOutput( argThat( matchDataset( this.getExpectedOutputKettleRowData().toArray() ) ) );
   }
 
+  /** apply() only plans: show() in its logging ran the whole aggregation once more (a full read, for a file input). */
+  @Test
+  public void applyRunsNoSparkJob() throws Exception {
+    TransMeta transMeta = getTransMeta( "simpleMemoryGroupBy.ktr" );
+    Transformation transformation = TransMetaConverter.convert( transMeta );
+    String stepId = "Memory Group by";
+    Operation operation = new Operation( stepId, (org.pentaho.di.engine.model.Transformation) transformation );
+    RowMetaInterface rowMeta = MetaHelper.getRowMeta( transMeta, "Sort rows" );
+    SparkOperation sparkOperation = MemoryGroupBySparkOperation.factory()
+      .getOperation( operation, transformation, transMeta.findStep( stepId ), javaSparkContext, executionContext );
+    Subscriber subscriber = mock( Subscriber.class );
+    doReturn( new MetricsAccumulator( javaSparkContext, "operationID" ) ).when( subscriber ).getMetricsAccumulator();
+    Dataset<Row> dataset =
+      sparkSession.createDataset( this.getInputKettleRowData(), Encoders.row( new StructTypeMapper( rowMeta ).schema() ) );
+    when( subscriber.getDatasetInput() ).thenReturn( Optional.of( dataset ) );
+
+    java.util.concurrent.atomic.AtomicInteger jobs = new java.util.concurrent.atomic.AtomicInteger();
+    org.apache.spark.scheduler.SparkListener listener = new org.apache.spark.scheduler.SparkListener() {
+      @Override public void onJobStart( org.apache.spark.scheduler.SparkListenerJobStart jobStart ) {
+        jobs.incrementAndGet();
+      }
+    };
+    javaSparkContext.sc().addSparkListener( listener );
+    try {
+      sparkOperation.apply( subscriber );
+      javaSparkContext.sc().listenerBus().waitUntilEmpty();
+    } finally {
+      javaSparkContext.sc().removeSparkListener( listener );
+    }
+    org.junit.Assert.assertEquals( "Spark jobs started by apply()", 0, jobs.get() );
+  }
+
   private List<Row> getInputKettleRowData() {
     return ImmutableList.<Row>builder()
       .add( RowFactory.create( "Vim", 999L, "a", date( "01-01-11" ) ) )

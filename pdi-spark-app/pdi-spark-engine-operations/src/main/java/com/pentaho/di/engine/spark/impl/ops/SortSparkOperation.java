@@ -136,8 +136,11 @@ public class SortSparkOperation extends BaseSparkOperation {
 
       LOG.logRowlevel( BaseMessages.getString( PKG, RETRIEVING_INPUT_DATASET ) );
       Dataset<Row> input = subscriber.getDatasetInput().orElseGet( this::emptyDataset );
-      long inputRowCount = input.count();
-      LOG.logDebug( BaseMessages.getString( PKG, INPUT_DATASET_ROW_COUNT, inputRowCount ) );
+      // count() runs a Spark job over everything upstream (for a file input: a full read). Only for row-level logs:
+      // it made the sort read its input once more than needed on every run.
+      if ( LOG.isRowLevel() ) {
+        LOG.logRowlevel( BaseMessages.getString( PKG, INPUT_DATASET_ROW_COUNT, input.count() ) );
+      }
 
       // Log sort configuration
       String[] fieldNames = sortMeta.getFieldName();

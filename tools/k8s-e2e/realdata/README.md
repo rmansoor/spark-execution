@@ -41,6 +41,32 @@ Rerun on the same setup after the bundle and client changes of 2026-12-23: 231 s
 Wall time includes the daemon restart, pod start and Kettle start in each pod (about 40 to 60 s per run). The input is
 read with Spark's CSV reader in 128 MB splits, so it is already distributed (2 to 4 partitions here).
 
+## Result on PDI 3.0.0 (2026-12-27, cluster mode, same laptop and sizes, image with hadoop-aws 3.4.1 and the AWS SDK bundle)
+
+| Transformation | Rows in | Wall time (Pan start to end) | Correct |
+|---|---|---|---|
+| taxi-s3-summary | 9,554,778 | 1,309 s | Yes: the 5 payment types equal a plain Spark query on the same files (9,211,232 filtered trips; counts, fare totals and averages identical, one last float digit differs) |
+| taxi-pg-borough | 9,554,778 (+265 zones) | 2,348 s | Yes: all 8 boroughs equal the plain Spark join, trip counts and revenue to the cent |
+| taxi-pg-load | 2,964,617 | 1,052 s | Yes: from an emptied table, 2,964,617 rows and a `total_amount` sum of 79,456,198.67, both equal to the CSV |
+
+- **Rerun with #7, warm cluster (2026-12-27, afternoon):** taxi-s3-summary 679 s, taxi-pg-borough 855 s,
+  taxi-pg-load 404 s, all correct again from emptied tables, each input read once. That is still about 3 to 4 times
+  the 11.1 times (216 s, 250 s, 105 s) with the same pod sizes. The laptop ran about 15 other containers (another
+  stack) during these runs; I have not measured how much that accounts for, so the cause of the rest is open.
+- The first times below are 4 to 14 times those of 11.1 (216 s, 250 s, 105 s). Part of the difference was the triple read above
+  (fixed in #7), part was waiting for pods: the driver pod took 4 to 5 minutes to start and the executors 4 to 9 more, because the cluster had just
+  been restarted and unpacked a 4.75 GB image, and the laptop was busy with other builds. The Spark stages themselves
+  were of the same order as on 11.1. This is not a throughput figure, and a run on a warm cluster should be repeated
+  before the times are quoted anywhere.
+- Pan's step summary for the S3 run said the input step processed 28,664,293 lines. The Spark event log shows why: the
+  input **was** read from S3 three times. Debug-only `show()` (group by) and `count()` (sort) calls ran on every run,
+  and nothing is cached, so each recomputed the input. The step counter summed the reads: 3 x 9,554,757 + 22 rows from
+  a `show()`. Fixed in #7: one scan, a step count of 9,554,757, the same result, and 679 s instead of 2,017 s on a
+  warm cluster. Earlier this note claimed the data was not read three times; that was wrong.
+- `run.sh` stopped the previous daemon, waited 3 s and refused to start while port 53000 was still held. A daemon can
+  take longer to exit, so a run sometimes did not start at all (Pan was not started). #7 makes `run.sh` wait up to 60 s.
+- Cluster mode needs `LICENSE_FILE` for `setup.sh` (see the parent README).
+
 ## Findings
 
 - Spark's image has no S3 connector. `assemblies/k8s-image/build-image.sh` now takes `EXTRA_JARS` (hadoop-aws 3.4.1
