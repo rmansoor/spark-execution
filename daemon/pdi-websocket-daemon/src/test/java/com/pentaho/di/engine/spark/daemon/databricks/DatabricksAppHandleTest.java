@@ -71,6 +71,10 @@ public class DatabricksAppHandleTest {
     @Override public void cancel( long runId ) {
       cancels++;
     }
+
+    @Override public long submit( com.fasterxml.jackson.databind.JsonNode request ) {
+      throw new UnsupportedOperationException();
+    }
   }
 
   private static List<State> record( SparkAppHandle handle ) {

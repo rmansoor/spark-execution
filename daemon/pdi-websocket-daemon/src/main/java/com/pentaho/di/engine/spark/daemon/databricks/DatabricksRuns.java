@@ -31,6 +31,9 @@ import java.io.IOException;
  */
 public interface DatabricksRuns {
 
+  /** {@code POST /api/2.2/jobs/runs/submit}: starts a one-time run and returns its run ID. */
+  long submit( com.fasterxml.jackson.databind.JsonNode request ) throws IOException;
+
   /** {@code GET /api/2.2/jobs/runs/get}: the run's state. */
   DatabricksRunStatus status( long runId ) throws IOException;
 

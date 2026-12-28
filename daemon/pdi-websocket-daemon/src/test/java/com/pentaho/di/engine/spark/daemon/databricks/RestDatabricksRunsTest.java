@@ -75,6 +75,8 @@ public class RestDatabricksRunsTest {
           + "\"state_message\":\"Library installation failed\"}}";
       } else if ( path.equals( "/api/2.2/jobs/runs/get?run_id=43" ) ) {
         body = "{\"run_id\":43,\"state\":{\"life_cycle_state\":\"RUNNING\"}}";
+      } else if ( path.equals( "/api/2.2/jobs/runs/submit" ) ) {
+        body = "{\"run_id\":991}";
       } else if ( path.equals( "/api/2.2/jobs/runs/cancel" ) ) {
         body = "{}";
       } else {
@@ -111,6 +113,16 @@ public class RestDatabricksRunsTest {
     assertEquals( "RUNNING", running.getLifeCycleState() );
     assertEquals( null, running.getResultState() );
     assertEquals( "Bearer dapi-test", authorizations.get( 0 ) );
+  }
+
+  @Test
+  public void submitPostsTheRequestAndReturnsTheRunId() throws IOException {
+    com.fasterxml.jackson.databind.node.ObjectNode request =
+      new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put( "run_name", "t (req-1)" );
+    long runId = new RestDatabricksRuns( host, new DatabricksAuth.Pat( env( "T", "dapi-test" ) ), http ).submit( request );
+    assertEquals( 991, runId );
+    assertEquals( "POST /api/2.2/jobs/runs/submit", requests.get( 0 ) );
+    assertEquals( "{\"run_name\":\"t (req-1)\"}", bodies.get( 0 ) );
   }
 
   @Test
