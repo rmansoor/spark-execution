@@ -212,34 +212,7 @@ public class SparkLauncherStrategy implements SparkLaunchStrategy {
 
     sparkLauncher.setMainClass( config.getSparkAppClass() );
 
-    Stream.of(
-        requestId,
-        config.getWebsocketURL() + ( ENDPOINT_SRV ),
-        String.format( KTAB_LOC, config.getKeytab() ), // proxy keytab
-        String.format( KRB_PRINC, config.getKerberosPrincipal() ), // proxy principal
-        String.format( DRV_SEC_KTAB, config.getDriverSecurityKeytabLocation() ),
-        String.format( DRV_SEC_PRINC, config.getDriverSecurityPrincipal() ),
-        String.format( DSB_PRXY_USER, config.isDisableProxyUser() ),
-        String.format( DRV_WSCK_MAX_BUF_SIZE, config.getDriverWebsocketMaxMessageBufferSize() ) )
-      .forEach( sparkLauncher::addAppArgs );
-
-    sparkLauncher
-      .addAppArgs(
-        String.format( DRV_MAX_LVNG_TOUT, ValidatorHelper.getTimeAsMs( config.getDriverSessionMaxLiving() ) ) );
-    sparkLauncher
-      .addAppArgs(
-        String.format( DRV_MAX_IDLE_TOUT, ValidatorHelper.getTimeAsMs( config.getDriverSessionMaxIdle() ) ) );
-    sparkLauncher
-      .addAppArgs( String.format( MX_REQ_THREADS, config.getMaxRequestThreads() ) );
-    sparkLauncher
-      .addAppArgs(
-        String.format( DRV_FIRST_REQUEST_TOUT, ValidatorHelper.getTimeAsMs( config.getDriverFirstRequestTimeout() ) ) );
-    sparkLauncher
-      .addAppArgs(
-        String.format(
-          DRV_SESSION_MONITOR_TIME_INTERVAL, ValidatorHelper.getTimeAsMs( config.getDriverSessionMonitorTimeInterval() )
-        )
-      );
+    driverArguments( config, requestId ).forEach( sparkLauncher::addAppArgs );
 
     addSparkSecurityArgs( principal, sparkLauncher );
 
@@ -476,4 +449,27 @@ public class SparkLauncherStrategy implements SparkLaunchStrategy {
     }
     return configMap;
   }
+  /**
+   * The driver's program arguments (SparkWebSocketMain): request ID, the daemon's websocket URL, security settings and
+   * the session timeouts. Shared by every launch strategy, so the driver starts the same way wherever it runs.
+   */
+  public static java.util.List<String> driverArguments( ApplicationProperties config, String requestId ) {
+    return java.util.List.of(
+      requestId,
+      config.getWebsocketURL() + ( ENDPOINT_SRV ),
+      String.format( KTAB_LOC, config.getKeytab() ), // proxy keytab
+      String.format( KRB_PRINC, config.getKerberosPrincipal() ), // proxy principal
+      String.format( DRV_SEC_KTAB, config.getDriverSecurityKeytabLocation() ),
+      String.format( DRV_SEC_PRINC, config.getDriverSecurityPrincipal() ),
+      String.format( DSB_PRXY_USER, config.isDisableProxyUser() ),
+      String.format( DRV_WSCK_MAX_BUF_SIZE, config.getDriverWebsocketMaxMessageBufferSize() ),
+      String.format( DRV_MAX_LVNG_TOUT, ValidatorHelper.getTimeAsMs( config.getDriverSessionMaxLiving() ) ),
+      String.format( DRV_MAX_IDLE_TOUT, ValidatorHelper.getTimeAsMs( config.getDriverSessionMaxIdle() ) ),
+      String.format( MX_REQ_THREADS, config.getMaxRequestThreads() ),
+      String.format( DRV_FIRST_REQUEST_TOUT, ValidatorHelper.getTimeAsMs( config.getDriverFirstRequestTimeout() ) ),
+      String.format( DRV_SESSION_MONITOR_TIME_INTERVAL,
+        ValidatorHelper.getTimeAsMs( config.getDriverSessionMonitorTimeInterval() ) ) );
+  }
+
+
 }

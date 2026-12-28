@@ -47,6 +47,17 @@ public class RestDatabricksRuns implements DatabricksRuns {
     this.http = http;
   }
 
+  @Override public long submit( JsonNode request ) throws IOException {
+    JsonNode answer = call( HttpRequest.newBuilder( host.resolve( "/api/2.2/jobs/runs/submit" ) )
+      .header( "Content-Type", "application/json" )
+      .POST( HttpRequest.BodyPublishers.ofString( JSON.writeValueAsString( request ) ) ) );
+    JsonNode runId = answer.path( "run_id" );
+    if ( !runId.canConvertToLong() ) {
+      throw new IOException( "Databricks runs/submit: the answer has no run_id" );
+    }
+    return runId.asLong();
+  }
+
   @Override public DatabricksRunStatus status( long runId ) throws IOException {
     JsonNode run = call( HttpRequest.newBuilder( host.resolve( "/api/2.2/jobs/runs/get?run_id=" + runId ) ).GET() );
     JsonNode state = run.path( "state" );

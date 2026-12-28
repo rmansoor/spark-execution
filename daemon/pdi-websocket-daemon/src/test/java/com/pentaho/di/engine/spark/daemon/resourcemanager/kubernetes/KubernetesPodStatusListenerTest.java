@@ -108,6 +108,9 @@ public class KubernetesPodStatusListenerTest {
     sparkAppInfo = new SparkAppInfo();
 
     when( config.userDefinedSparkProperties() ).thenReturn( new HashMap<>() );
+    // A real post-finish window: the mock's default of 0 s made stopAfterDelay() mark the run FINISHED at once, which
+    // raced with the phase updates these tests send (flaky: expected FAILED but was FINISHED).
+    org.mockito.Mockito.lenient().when( config.getRequestStatusKubernetesFinishWindow() ).thenReturn( 60L );
 
     // Set up the Fabric8 client mock chain
     when( mockClient.pods() ).thenReturn( mockPods );
