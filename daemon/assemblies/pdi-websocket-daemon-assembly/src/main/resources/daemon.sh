@@ -113,11 +113,12 @@ function find_all_and_validate_jars(){
 # Args: $1 = variable name (e.g. "SPARK_HOME"), $2 = human-readable description for error messages
 function validate_home_dir() {
   local var_name="$1"
-  local description="${2:-$1}"
+  # not named "description": Maven filters this file and would put the POM's description in its place
+  local home_description="${2:-$1}"
   local dir_value="${!var_name}"
 
   if [ -z "$dir_value" ]; then
-    echo "[ERROR]: ${var_name} is not set. ${description} must be configured before starting the daemon." >&2
+    echo "[ERROR]: ${var_name} is not set. ${home_description} must be configured before starting the daemon." >&2
     exit 1
   fi
   if [ ! -d "$dir_value" ]; then
@@ -209,6 +210,10 @@ function start(){
   #     hadoop-yarn-{client,api,common} → $HADOOP_HOME/share/hadoop/yarn/
   #     websocket-api            → $HADOOP_HOME/share/hadoop/yarn/lib/
   #       (transitive dep of hadoop-yarn-client required by YarnClient.init())
+  #     woodstox-core, stax2-api, commons-configuration2, hadoop-auth, hadoop-shaded-guava,
+  #     hadoop-shaded-protobuf → $HADOOP_HOME/share/hadoop/common/lib/
+  #       (what YarnClient needs to reach the ResourceManager: Configuration's XML parser, metrics, the shaded
+  #       Guava and protobuf of its RPC; without them cancelling a YARN run fails with NoClassDefFoundError)
   # Local/Standalone: only the minimal Spark Launcher, Core, and Scala jars are needed.
   local deploymentSpecificJars
   if is_kubernetes_deployment; then
@@ -231,7 +236,10 @@ function start(){
     local websocketApiJar
     find_and_validate_jar websocketApiJar "$HADOOP_HOME/share/hadoop/yarn/lib" "websocket-api" "Jetty WebSocket API JAR"
 
-    deploymentSpecificJars="${sparkJars}:${hadoopCommonJar}:${hadoopYarnJars}:${websocketApiJar}"
+    local hadoopClientLibJars
+    find_all_and_validate_jars hadoopClientLibJars "$HADOOP_HOME/share/hadoop/common/lib" "woodstox-core stax2-api commons-configuration2 hadoop-auth hadoop-shaded-guava hadoop-shaded-protobuf"
+
+    deploymentSpecificJars="${sparkJars}:${hadoopCommonJar}:${hadoopYarnJars}:${websocketApiJar}:${hadoopClientLibJars}"
   else
     echo "Using individual JAR validation approach for local/standalone deployment" >&2
     find_all_and_validate_jars deploymentSpecificJars "$SPARK_HOME/jars" "spark-launcher spark-core scala-library"
