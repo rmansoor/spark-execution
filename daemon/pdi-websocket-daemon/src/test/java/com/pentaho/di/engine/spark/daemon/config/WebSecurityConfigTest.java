@@ -198,12 +198,15 @@ public class WebSecurityConfigTest {
   public void testDefaultFilterChain_permitsAllRequests() throws Exception {
     HttpSecurity http = mock( HttpSecurity.class, RETURNS_DEEP_STUBS );
     SecurityFilterChain chain = mock( SecurityFilterChain.class );
+    when( http.csrf( any() ) ).thenReturn( http );
+    when( http.addFilterAfter( any(), any() ) ).thenReturn( http );
     when( http.authorizeHttpRequests( any() ) ).thenReturn( http );
     doReturn( chain ).when( http ).build();
 
     SecurityFilterChain result = webSecurityConfig.defaultFilterChain( http );
 
     assertThat( result, is( notNullValue() ) );
+    verify( http ).csrf( any() ); // the cookie token, see DefaultFilterChainCsrfTest
     verify( http ).authorizeHttpRequests( any() );
     verify( http ).build();
   }

@@ -23,6 +23,9 @@
 
 package com.pentaho.di.engine.spark.daemon.config;
 
+import com.pentaho.di.engine.spark.daemon.config.oauth.CsrfCookieFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.pentaho.di.i18n.BaseMessages;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -124,7 +127,14 @@ public class WebSecurityConfig {
   @Bean
   @Order( 3 )
   public SecurityFilterChain defaultFilterChain( HttpSecurity http ) throws Exception {
-    http.authorizeHttpRequests( requests -> requests.anyRequest().permitAll() );
+    // Same CSRF handling as the OAuth2 chain: the token is in the XSRF-TOKEN cookie, which the web UI (and any other
+    // client) sends back as X-XSRF-TOKEN on a POST. With Spring's default (a token in the HTTP session that nothing
+    // shows), every POST was refused with 403 when no OAuth2 provider is configured, cancel included.
+    http.csrf( csrf -> csrf
+        .csrfTokenRepository( CookieCsrfTokenRepository.withHttpOnlyFalse() )
+        .csrfTokenRequestHandler( new CsrfTokenRequestAttributeHandler() ) )
+      .addFilterAfter( new CsrfCookieFilter(), BasicAuthenticationFilter.class )
+      .authorizeHttpRequests( requests -> requests.anyRequest().permitAll() );
     return http.build();
   }
 
