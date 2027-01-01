@@ -9,6 +9,9 @@ KTR="${1:-$HERE/k8s-e2e.ktr}"
 MODE=$(grep '^spark.submit.deployMode=' "$E/bundle/data-integration/spark-execution-daemon/config/application.properties" | tail -1 | cut -d= -f2)
 # where the transformation writes result.csv: this machine (client mode) or the driver pod's mount (cluster mode)
 OUT_PARAM="$E/output"; [ "$MODE" = cluster ] && OUT_PARAM=/e2e-output
+# a configuration can name the folder itself (YARN cluster mode: the container mounts $E/output at the same path)
+CFG_OUT=$(grep '^# output: ' "$E/bundle/data-integration/spark-execution-daemon/config/application.properties" | tail -1 | cut -c11-)
+[ -n "$CFG_OUT" ] && OUT_PARAM="$CFG_OUT"
 BASH5="${BASH5:-$(command -v /opt/homebrew/bin/bash || command -v bash)}"
 export SPARK_HOME="$E/spark-4.0.1"
 kubectl --context kind-pdi-spark -n pdi-spark delete pods --all --wait=false >/dev/null 2>&1
