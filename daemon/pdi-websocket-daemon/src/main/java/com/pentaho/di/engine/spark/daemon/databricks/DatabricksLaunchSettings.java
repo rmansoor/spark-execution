@@ -38,10 +38,19 @@ import java.util.stream.Collectors;
  * databricks.launch.sparkVersion=16.4.x-scala2.13   # Databricks runtime of the job cluster
  * databricks.launch.nodeType=i3.xlarge
  * databricks.launch.workers=2
- * databricks.launch.libraries=/Volumes/main/pdi/artifacts/pdi-spark-driver.jar,...
+ * databricks.launch.libraries=/Volumes/main/pdi/artifacts/pdi-spark-driver.jar,...   # optional with staging
  * databricks.launch.policyId=                       # optional: a cluster policy
  * databricks.launch.timeoutSeconds=7200             # optional: the run's time limit (0 = none)
+ *
+ * # optional: the daemon puts the PDI driver bundle on a volume itself (ArtifactStager, CWDI-293)
+ * databricks.launch.stage.volume=/Volumes/main/pdi/artifacts
+ * databricks.launch.stage.bundle=/opt/pdi-spark/pdi-spark-driver.zip     # the app builder's bundle
+ * databricks.launch.stage.driverJar=/opt/pdi-spark/pdi-spark-driver.jar
+ * databricks.launch.stage.partMegabytes=50          # optional
+ * databricks.launch.stage.keepDays=7                # optional: older bundle folders are removed
  * </pre>
+ * With staging, each run's cluster gets the staged init script (it unpacks the bundle in /databricks/pdi on every
+ * node), the staged driver jar as its first library, and the class path and JVM options for that folder.
  * Compute is a new job cluster per run in dedicated (single user) access mode; standard mode and serverless are out
  * of the MVP (design 4). The settings name a profile and hold no credential.
  */
@@ -55,9 +64,52 @@ public final class DatabricksLaunchSettings {
   private final List<String> libraries;
   private final String policyId;
   private final int timeoutSeconds;
+  private final Staging staging;
+
+  /** Where the daemon stages the bundle (databricks.launch.stage.*). */
+  public static final class Staging {
+    private final String volume;
+    private final java.nio.file.Path bundle;
+    private final java.nio.file.Path driverJar;
+    private final int partMegabytes;
+    private final int keepDays;
+
+    Staging( String volume, java.nio.file.Path bundle, java.nio.file.Path driverJar, int partMegabytes, int keepDays ) {
+      this.volume = volume;
+      this.bundle = bundle;
+      this.driverJar = driverJar;
+      this.partMegabytes = partMegabytes;
+      this.keepDays = keepDays;
+    }
+
+    public String getVolume() {
+      return volume;
+    }
+
+    public java.nio.file.Path getBundle() {
+      return bundle;
+    }
+
+    public java.nio.file.Path getDriverJar() {
+      return driverJar;
+    }
+
+    public int getPartMegabytes() {
+      return partMegabytes;
+    }
+
+    public int getKeepDays() {
+      return keepDays;
+    }
+
+    @Override public String toString() {
+      return "Staging{volume=" + volume + ", bundle=" + bundle + ", driverJar=" + driverJar + ", partMegabytes="
+        + partMegabytes + ", keepDays=" + keepDays + "}";
+    }
+  }
 
   DatabricksLaunchSettings( String profile, String sparkVersion, String nodeType, int workers, List<String> libraries,
-                            String policyId, int timeoutSeconds ) {
+                            String policyId, int timeoutSeconds, Staging staging ) {
     this.profile = profile;
     this.sparkVersion = sparkVersion;
     this.nodeType = nodeType;
@@ -65,6 +117,7 @@ public final class DatabricksLaunchSettings {
     this.libraries = List.copyOf( libraries );
     this.policyId = policyId;
     this.timeoutSeconds = timeoutSeconds;
+    this.staging = staging;
   }
 
   /** @param property reads one property, null when it is not set */
@@ -73,7 +126,10 @@ public final class DatabricksLaunchSettings {
     String sparkVersion = required( property, "sparkVersion" );
     String nodeType = required( property, "nodeType" );
     int workers = number( property, "workers", 1, 0, 500 );
-    List<String> libraries = Arrays.stream( required( property, "libraries" ).split( "," ) )
+    Staging staging = staging( property );
+    String libraryList = staging == null ? required( property, "libraries" )
+      : java.util.Objects.toString( property.apply( PREFIX + "libraries" ), "" );
+    List<String> libraries = Arrays.stream( libraryList.split( "," ) )
       .map( String::trim ).filter( s -> !s.isEmpty() ).collect( Collectors.toList() );
     for ( String library : libraries ) {
       String lower = library.toLowerCase( Locale.ROOT );
@@ -85,7 +141,29 @@ public final class DatabricksLaunchSettings {
     String policyId = property.apply( PREFIX + "policyId" );
     return new DatabricksLaunchSettings( profile, sparkVersion, nodeType, workers, libraries,
       policyId == null || policyId.isBlank() ? null : policyId.trim(), number( property, "timeoutSeconds", 7200, 0,
-        172_800 ) );
+        172_800 ), staging );
+  }
+
+  /** The stage.* settings, or null when none is set; volume, bundle and driverJar go together. */
+  private static Staging staging( Function<String, String> property ) {
+    String volume = property.apply( PREFIX + "stage.volume" );
+    String bundle = property.apply( PREFIX + "stage.bundle" );
+    String jar = property.apply( PREFIX + "stage.driverJar" );
+    if ( isBlank( volume ) && isBlank( bundle ) && isBlank( jar ) ) {
+      return null;
+    }
+    String volumeValue = required( property, "stage.volume" );
+    if ( !volumeValue.startsWith( "/Volumes/" ) ) {
+      throw new IllegalArgumentException( PREFIX + "stage.volume: " + volumeValue
+        + " is not a Unity Catalog volume folder (/Volumes/<catalog>/<schema>/<volume>[/folder])" );
+    }
+    return new Staging( volumeValue, java.nio.file.Paths.get( required( property, "stage.bundle" ) ),
+      java.nio.file.Paths.get( required( property, "stage.driverJar" ) ), number( property, "stage.partMegabytes", 50, 1,
+        5 * 1024 ), number( property, "stage.keepDays", 7, 1, 3650 ) );
+  }
+
+  private static boolean isBlank( String value ) {
+    return value == null || value.isBlank();
   }
 
   public static DatabricksLaunchSettings from( Map<String, String> properties ) {
@@ -145,6 +223,11 @@ public final class DatabricksLaunchSettings {
     return timeoutSeconds;
   }
 
+  /** Null when the daemon doesn't stage the bundle itself. */
+  public Staging getStaging() {
+    return staging;
+  }
+
   @Override public boolean equals( Object o ) {
     return o instanceof DatabricksLaunchSettings && toString().equals( o.toString() );
   }
@@ -156,6 +239,6 @@ public final class DatabricksLaunchSettings {
   @Override public String toString() {
     return "DatabricksLaunchSettings{profile=" + profile + ", sparkVersion=" + sparkVersion + ", nodeType=" + nodeType
       + ", workers=" + workers + ", libraries=" + libraries + ", policyId=" + policyId + ", timeoutSeconds="
-      + timeoutSeconds + "}";
+      + timeoutSeconds + ", staging=" + staging + "}";
   }
 }

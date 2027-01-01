@@ -58,12 +58,17 @@ public class DatabricksLaunchConfig {
     DatabricksLaunchSettings settings = DatabricksLaunchSettings.from( environment::getProperty );
     DatabricksProfile profile = profiles.require( settings.getProfile() );
     HttpClient http = HttpClient.newBuilder().connectTimeout( Duration.ofSeconds( 20 ) ).build();
-    DatabricksRuns runs = new RestDatabricksRuns( profile.getHost(), DatabricksAuth.forProfile( profile, http ), http );
+    DatabricksAuth auth = DatabricksAuth.forProfile( profile, http );
+    DatabricksRuns runs = new RestDatabricksRuns( profile.getHost(), auth, http );
+    DatabricksLaunchSettings.Staging staging = settings.getStaging();
+    StagedBundles bundles = staging == null ? null : new StagedBundles(
+      new ArtifactStager( profile.getHost(), auth, http, staging.getVolume(), staging.getPartMegabytes() * 1024L * 1024L ),
+      staging.getBundle(), staging.getDriverJar(), Duration.ofDays( staging.getKeepDays() ) );
     return new DatabricksLaunchStrategy( config, settings, runs, util,
       Executors.newSingleThreadScheduledExecutor( r -> {
         Thread t = new Thread( r, "databricks-run-poller" );
         t.setDaemon( true );
         return t;
-      } ), POLL_SECONDS, MAX_POLL_FAILURES );
+      } ), POLL_SECONDS, MAX_POLL_FAILURES, bundles );
   }
 }

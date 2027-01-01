@@ -35,6 +35,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
@@ -46,14 +48,29 @@ import java.util.concurrent.TimeUnit;
  * run. The driver connects back to the daemon over the websocket as on any other cluster, so the daemon's
  * {@code websocketURL} must be reachable from the Databricks cluster (design 6.5).
  * <p>
- * Not covered yet: how the driver gets its PDI folder (plugins, the executor assembly) on the cluster. On YARN and
- * Kubernetes that is spark.archives or the image; on Databricks {@link ArtifactStager} (CWDI-293) puts the bundle,
- * the driver jar and an init script on a volume, but this strategy does not call it or add the init script yet, and
- * a real classic cluster has to confirm the layout (spike S1).
+ * The driver's PDI folder (plugins, the executor assembly): with {@code databricks.launch.stage.*} the daemon stages
+ * the bundle on a volume ({@link StagedBundles}), and each run's cluster gets the staged init script, which unpacks it
+ * in {@value #PDI_DIR} on every node, the staged driver jar as its first library, and the class path and JVM options
+ * for that folder (as in the S1 kit). Without staging, the libraries and the folder are the administrator's. A real
+ * classic cluster still has to confirm the layout (spike S1).
  */
 public class DatabricksLaunchStrategy implements SparkLaunchStrategy {
   private static final Logger LOG = LoggerFactory.getLogger( DatabricksLaunchStrategy.class );
   static final String LICENSE_ENV = "HELIX_LICENSE";
+  /** Where the staged init script unpacks the bundle on each node. */
+  static final String PDI_DIR = "/databricks/pdi";
+  static final String CLASS_PATH = PDI_DIR + "/data-integration/lib/*:" + PDI_DIR
+    + "/data-integration/plugins/spark-execution-plugin/*";
+  /** The driver's and executors' JVM options for the unpacked folder; Kettle needs these packages open on Java 17. */
+  static final String JAVA_OPTIONS = "-DarchiveDirNameExecutor=" + PDI_DIR + "/pdi-spark-executor -DKETTLE_HOME=/tmp"
+    + java.util.stream.Stream.of( "java.lang", "java.util", "java.lang.reflect", "java.net", "java.io", "java.nio",
+      "sun.nio.ch", "sun.net.www.protocol.jar", "java.util.concurrent" )
+    .map( p -> " --add-opens=java.base/" + p + "=ALL-UNNAMED" ).collect( java.util.stream.Collectors.joining() );
+
+  /** The staged bundle for a run; null source = no staging. */
+  public interface BundleSource {
+    ArtifactStager.StagedBundle get() throws IOException;
+  }
 
   private final ApplicationProperties config;
   private final DatabricksLaunchSettings settings;
@@ -62,10 +79,17 @@ public class DatabricksLaunchStrategy implements SparkLaunchStrategy {
   private final ScheduledExecutorService scheduler;
   private final long pollSeconds;
   private final int maxPollFailures;
+  private final BundleSource bundles;
 
   public DatabricksLaunchStrategy( ApplicationProperties config, DatabricksLaunchSettings settings, DatabricksRuns runs,
                                    ExecutionRequestUtil executionRequestUtil, ScheduledExecutorService scheduler,
                                    long pollSeconds, int maxPollFailures ) {
+    this( config, settings, runs, executionRequestUtil, scheduler, pollSeconds, maxPollFailures, null );
+  }
+
+  public DatabricksLaunchStrategy( ApplicationProperties config, DatabricksLaunchSettings settings, DatabricksRuns runs,
+                                   ExecutionRequestUtil executionRequestUtil, ScheduledExecutorService scheduler,
+                                   long pollSeconds, int maxPollFailures, BundleSource bundles ) {
     this.config = config;
     this.settings = settings;
     this.runs = runs;
@@ -73,6 +97,7 @@ public class DatabricksLaunchStrategy implements SparkLaunchStrategy {
     this.scheduler = scheduler;
     this.pollSeconds = pollSeconds;
     this.maxPollFailures = maxPollFailures;
+    this.bundles = bundles;
   }
 
   @Override public SparkAppHandle launch( ExecutionRequest executionRequest ) throws IOException {
@@ -85,8 +110,8 @@ public class DatabricksLaunchStrategy implements SparkLaunchStrategy {
     return handle;
   }
 
-  /** The runs/submit body for a request. Public for tests. */
-  public ObjectNode submitRequest( ExecutionRequest executionRequest ) {
+  /** The runs/submit body for a request; stages the bundle first when staging is set. Public for tests. */
+  public ObjectNode submitRequest( ExecutionRequest executionRequest ) throws IOException {
     String requestId = executionRequest.getRequestId();
     String name = StringUtils.defaultIfBlank( executionRequestUtil.getTransformationName( executionRequest ),
       "PDI transformation" );
@@ -94,7 +119,21 @@ public class DatabricksLaunchStrategy implements SparkLaunchStrategy {
     if ( StringUtils.isNotBlank( config.getLicenseActivation() ) ) {
       env.put( LICENSE_ENV, config.getLicenseActivation().trim() );
     }
+    Map<String, String> sparkConf = new LinkedHashMap<>();
+    List<String> libraries = new ArrayList<>();
+    List<String> initScripts = new ArrayList<>();
+    if ( bundles != null ) {
+      ArtifactStager.StagedBundle staged = bundles.get();
+      libraries.add( staged.getDriverJar() );
+      initScripts.add( staged.getInitScript() );
+      sparkConf.put( "spark.driver.extraClassPath", CLASS_PATH );
+      sparkConf.put( "spark.executor.extraClassPath", CLASS_PATH );
+      sparkConf.put( "spark.driver.extraJavaOptions", JAVA_OPTIONS );
+      sparkConf.put( "spark.executor.extraJavaOptions", JAVA_OPTIONS );
+      env.put( "KETTLE_HOME", "/tmp" );
+    }
+    libraries.addAll( settings.getLibraries() );
     return DatabricksSubmitRequest.build( settings, name + " (" + requestId + ")", config.getSparkAppClass(),
-      SparkLauncherStrategy.driverArguments( config, requestId ), Map.of(), env, requestId );
+      SparkLauncherStrategy.driverArguments( config, requestId ), sparkConf, env, requestId, libraries, initScripts );
   }
 }

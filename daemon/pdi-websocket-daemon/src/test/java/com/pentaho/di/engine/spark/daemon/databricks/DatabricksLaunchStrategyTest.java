@@ -101,7 +101,7 @@ public class DatabricksLaunchStrategyTest {
   }
 
   @Test
-  public void theSubmitRequestRunsTheDriverOnANewDedicatedJobCluster() {
+  public void theSubmitRequestRunsTheDriverOnANewDedicatedJobCluster() throws IOException {
     ObjectNode body = strategy( new RecordingRuns(), null ).submitRequest( request );
     assertEquals( "taxi-s3-summary (req-1)", body.path( "run_name" ).asText() );
     assertEquals( "req-1", body.path( "idempotency_token" ).asText() );
@@ -126,10 +126,63 @@ public class DatabricksLaunchStrategyTest {
       parameters );
     assertEquals( "req-1", parameters.get( 0 ) );
     assertEquals( "wss://ael.example.com:53001/execution", parameters.get( 1 ) );
+    assertFalse( "no staging, no init script", cluster.has( "init_scripts" ) );
+    assertEquals( 0, cluster.path( "spark_conf" ).size() );
   }
 
   @Test
-  public void aPolicyIsUsedWhenSetAndNoLicenceMeansNoEnvironmentVariable() {
+  public void withStagingTheClusterGetsTheInitScriptTheDriverJarAndTheFolderSettings() throws IOException {
+    props.put( "databricks.launch.stage.volume", "/Volumes/main/pdi/artifacts" );
+    props.put( "databricks.launch.stage.bundle", "/opt/pdi/pdi-spark-driver.zip" );
+    props.put( "databricks.launch.stage.driverJar", "/opt/pdi/pdi-spark-driver.jar" );
+    props.put( "databricks.launch.libraries", "/Volumes/main/pdi/artifacts/extra.jar" );
+    String dir = "/Volumes/main/pdi/artifacts/bundles/00fb700351349f65";
+    int[] calls = { 0 };
+    DatabricksLaunchStrategy strategy = new DatabricksLaunchStrategy( config, DatabricksLaunchSettings.from( props ),
+      new RecordingRuns(), util, null, 1, 3, () -> {
+        calls[ 0 ]++;
+        return new ArtifactStager.StagedBundle( "00fb700351349f65", dir, 0, 0 );
+      } );
+    JsonNode task = strategy.submitRequest( request ).path( "tasks" ).get( 0 );
+    assertEquals( 1, calls[ 0 ] );
+    JsonNode cluster = task.path( "new_cluster" );
+    assertEquals( dir + "/pdi-init.sh", cluster.path( "init_scripts" ).get( 0 ).path( "volumes" ).path( "destination" )
+      .asText() );
+    assertEquals( 1, cluster.path( "init_scripts" ).size() );
+    assertEquals( "the staged driver first, then the configured libraries", dir + "/pdi-spark-driver.jar",
+      task.path( "libraries" ).get( 0 ).path( "jar" ).asText() );
+    assertEquals( "/Volumes/main/pdi/artifacts/extra.jar", task.path( "libraries" ).get( 1 ).path( "jar" ).asText() );
+    JsonNode conf = cluster.path( "spark_conf" );
+    String classPath = "/databricks/pdi/data-integration/lib/*:/databricks/pdi/data-integration/plugins/spark-execution-plugin/*";
+    assertEquals( classPath, conf.path( "spark.driver.extraClassPath" ).asText() );
+    assertEquals( classPath, conf.path( "spark.executor.extraClassPath" ).asText() );
+    String options = conf.path( "spark.executor.extraJavaOptions" ).asText();
+    assertEquals( options, conf.path( "spark.driver.extraJavaOptions" ).asText() );
+    assertTrue( options, options.startsWith( "-DarchiveDirNameExecutor=/databricks/pdi/pdi-spark-executor -DKETTLE_HOME=/tmp " ) );
+    assertTrue( options, options.contains( "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED" ) );
+    assertEquals( "/tmp", cluster.path( "spark_env_vars" ).path( "KETTLE_HOME" ).asText() );
+    assertEquals( "{{secrets/pdi/license}}", cluster.path( "spark_env_vars" ).path( "HELIX_LICENSE" ).asText() );
+  }
+
+  @Test
+  public void aFailedStagingFailsTheLaunchBeforeAnySubmit() {
+    props.put( "databricks.launch.stage.volume", "/Volumes/main/pdi/artifacts" );
+    props.put( "databricks.launch.stage.bundle", "/opt/pdi/pdi-spark-driver.zip" );
+    props.put( "databricks.launch.stage.driverJar", "/opt/pdi/pdi-spark-driver.jar" );
+    RecordingRuns runs = new RecordingRuns();
+    try {
+      new DatabricksLaunchStrategy( config, DatabricksLaunchSettings.from( props ), runs, util, null, 1, 3, () -> {
+        throw new IOException( "Upload of /Volumes/main/pdi/artifacts/bundles/x/READY failed after 3 tries" );
+      } ).launch( request );
+      fail( "expected an IOException" );
+    } catch ( IOException e ) {
+      assertTrue( e.getMessage().contains( "failed after 3 tries" ) );
+    }
+    assertEquals( 0, runs.submitted.size() );
+  }
+
+  @Test
+  public void aPolicyIsUsedWhenSetAndNoLicenceMeansNoEnvironmentVariable() throws IOException {
     props.put( "databricks.launch.policyId", "ABC123" );
     when( config.getLicenseActivation() ).thenReturn( " " );
     ObjectNode body = strategy( new RecordingRuns(), null ).submitRequest( request );
@@ -190,6 +243,27 @@ public class DatabricksLaunchStrategyTest {
     expectInvalid( "databricks.launch.workers must be between 0 and 500" );
     props.remove( "databricks.launch.workers" );
     assertEquals( 1, DatabricksLaunchSettings.from( props ).getWorkers() );
+    assertEquals( null, DatabricksLaunchSettings.from( props ).getStaging() );
+  }
+
+  @Test
+  public void stagingSettingsGoTogetherAndMakeLibrariesOptional() {
+    props.put( "databricks.launch.stage.volume", "/Volumes/main/pdi/artifacts" );
+    expectInvalid( "databricks.launch.stage.bundle is required" );
+    props.put( "databricks.launch.stage.bundle", "/opt/pdi/pdi-spark-driver.zip" );
+    expectInvalid( "databricks.launch.stage.driverJar is required" );
+    props.put( "databricks.launch.stage.driverJar", "/opt/pdi/pdi-spark-driver.jar" );
+    props.remove( "databricks.launch.libraries" );
+    DatabricksLaunchSettings settings = DatabricksLaunchSettings.from( props );
+    assertEquals( List.of(), settings.getLibraries() );
+    assertEquals( "/Volumes/main/pdi/artifacts", settings.getStaging().getVolume() );
+    assertEquals( 50, settings.getStaging().getPartMegabytes() );
+    assertEquals( 7, settings.getStaging().getKeepDays() );
+    props.put( "databricks.launch.stage.volume", "dbfs:/pdi" );
+    expectInvalid( "is not a Unity Catalog volume folder" );
+    props.put( "databricks.launch.stage.volume", "/Volumes/main/pdi/artifacts" );
+    props.put( "databricks.launch.stage.partMegabytes", "0" );
+    expectInvalid( "databricks.launch.stage.partMegabytes must be between 1 and 5120" );
   }
 
   private void expectInvalid( String message ) {

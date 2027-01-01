@@ -49,10 +49,12 @@ public final class DatabricksSubmitRequest {
    * @param envVars       environment variables for driver and executors; a value may be a Databricks secret
    *                      reference such as {{secrets/pdi/license}}, which Databricks resolves on the cluster
    * @param idempotencyToken the request ID: a retried submit for the same request starts no second run
+   * @param libraries     jars on volumes for the task, in order
+   * @param initScripts   cluster init scripts on volumes, in order
    */
   public static ObjectNode build( DatabricksLaunchSettings settings, String runName, String mainClass,
                                   List<String> arguments, Map<String, String> sparkConf, Map<String, String> envVars,
-                                  String idempotencyToken ) {
+                                  String idempotencyToken, List<String> libraries, List<String> initScripts ) {
     ObjectNode body = JSON.createObjectNode();
     body.put( "run_name", runName );
     body.put( "idempotency_token", idempotencyToken );
@@ -74,9 +76,13 @@ public final class DatabricksSubmitRequest {
     sparkConf.forEach( conf::put );
     ObjectNode env = cluster.putObject( "spark_env_vars" );
     envVars.forEach( env::put );
+    if ( !initScripts.isEmpty() ) {
+      ArrayNode scripts = cluster.putArray( "init_scripts" );
+      initScripts.forEach( script -> scripts.addObject().putObject( "volumes" ).put( "destination", script ) );
+    }
 
-    ArrayNode libraries = task.putArray( "libraries" );
-    settings.getLibraries().forEach( jar -> libraries.addObject().put( "jar", jar ) );
+    ArrayNode jars = task.putArray( "libraries" );
+    libraries.forEach( jar -> jars.addObject().put( "jar", jar ) );
 
     ObjectNode jarTask = task.putObject( "spark_jar_task" );
     jarTask.put( "main_class_name", mainClass );
