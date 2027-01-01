@@ -74,15 +74,18 @@ public class WebSecurityConfig {
   private String httpSecurityPrincipal;
   @Value( "${http.security.debug:false}" )
   private boolean httpSecurityDebug;
+  /** The web UI's cancel endpoint; the same property as the OAuth2 chain's cancel rule ({@code OAuth2PathsProperties}). */
+  @Value( "${oauth2.paths.api-requests-cancel-path:/api/v1/request/*/cancel}" )
+  private String cancelPath = "/api/v1/request/*/cancel";
 
 
 
   /**
    * Defines the Kerberos-secured Spring Security filter chain with priority {@code @Order(2)}.
    * <p>
-   * This filter chain applies only to requests matching the {@code /execution} endpoint
-   * and is only active when {@link KrbAuthenticationCondition} is satisfied (i.e., Kerberos
-   * authentication is configured via keytab and principal properties).
+   * This filter chain applies to the {@code /execution} endpoint (submit) and to the web UI's cancel endpoint, so
+   * both need the same sign-in. It is only active when {@link KrbAuthenticationCondition} is satisfied (i.e.,
+   * Kerberos authentication is configured via keytab and principal properties).
    * </p>
    * <p>
    * It delegates to {@link #krbAuthConfig(HttpSecurity, AuthenticationManager)} to set up
@@ -99,10 +102,27 @@ public class WebSecurityConfig {
   public SecurityFilterChain filterChain( HttpSecurity http ) throws Exception {
     LOG.atInfo().log( BaseMessages.getString( PKG, CONFIGURING_SECURITY_FILTER_CHAIN ) );
     LOG.atInfo().log( BaseMessages.getString( PKG, KERBEROS_ENABLED_WITH_KEYTAB, httpSecurityKeytabLocation ) );
-    http.securityMatcher( EXECUTION_KEY );
-    krbAuthConfig( http, createKerberosAuthenticationManager() );
+    kerberosChain( http, createKerberosAuthenticationManager(), spnegoEntryPoint() );
     LOG.atInfo().log( BaseMessages.getString( PKG, SECURITY_CONFIG_COMPLETED ) );
     return http.build();
+  }
+
+  /**
+   * The Kerberos chain covers submit ({@code /execution}) and cancel: cancelling a run needs the same sign-in as
+   * starting one. Without OAuth2 the OAuth2 chain (Order 1) does not match {@code /api/**}, so without this cancel
+   * fell through to the open fallback chain and was more open than submit. With OAuth2 configured, the OAuth2 chain
+   * takes {@code /api/**} first and its ADMIN rule for cancel applies.
+   */
+  // protected access for testing
+  protected void kerberosChain( HttpSecurity http, AuthenticationManager authenticationManager,
+                                SpnegoEntryPoint entryPoint ) throws Exception {
+    http.securityMatcher( EXECUTION_KEY, cancelPath )
+      // the cancel POST carries the XSRF-TOKEN cookie's value, as in the other chains
+      .csrf( csrf -> csrf
+        .csrfTokenRepository( CookieCsrfTokenRepository.withHttpOnlyFalse() )
+        .csrfTokenRequestHandler( new CsrfTokenRequestAttributeHandler() ) )
+      .addFilterAfter( new CsrfCookieFilter(), BasicAuthenticationFilter.class );
+    krbAuthConfig( http, authenticationManager, entryPoint );
   }
 
   /**
@@ -116,7 +136,7 @@ public class WebSecurityConfig {
    * <h3>Processing Order Recap</h3>
    * <pre>
    *   1. OAuth2 (Order 1)       → Matches /api/**, /oauth2/**, /login/**
-   *   2. Kerberos (Order 2)     → Matches /execution (conditional)
+   *   2. Kerberos (Order 2)     → Matches /execution and cancel (conditional)
    *   3. Fallback (Order 3)     → Matches /** (catches everything else)
    * </pre>
    *
@@ -140,11 +160,16 @@ public class WebSecurityConfig {
 
   // protected access for testing
   protected void krbAuthConfig( HttpSecurity http, AuthenticationManager authenticationManager ) throws Exception {
+    krbAuthConfig( http, authenticationManager, spnegoEntryPoint() );
+  }
+
+  private void krbAuthConfig( HttpSecurity http, AuthenticationManager authenticationManager,
+                              SpnegoEntryPoint entryPoint ) throws Exception {
     SpnegoAuthenticationProcessingFilter filter = new SpnegoAuthenticationProcessingFilter();
     filter.setAuthenticationManager( authenticationManager );
     http
       .exceptionHandling( handling -> handling
-        .authenticationEntryPoint( spnegoEntryPoint() ) )
+        .authenticationEntryPoint( entryPoint ) )
       .authorizeHttpRequests( requests -> requests
         .dispatcherTypeMatchers( DispatcherType.FORWARD ).permitAll()
         .requestMatchers( ERROR_PAGE ).permitAll()
