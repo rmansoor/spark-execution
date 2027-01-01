@@ -51,7 +51,6 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 
 @RunWith( MockitoJUnitRunner.class )
@@ -215,7 +214,7 @@ public class WebSecurityConfigTest {
 
   /**
    * Verifies that the Kerberos-secured filter chain restricts matching to
-   * {@code /execution}, delegates to {@link WebSecurityConfig#krbAuthConfig},
+   * {@code /execution} and cancel, delegates to {@link WebSecurityConfig#krbAuthConfig},
    * and returns the built chain.
    */
   @Test
@@ -223,7 +222,7 @@ public class WebSecurityConfigTest {
     setupKerberosEnabled();
     HttpSecurity http = mock( HttpSecurity.class, RETURNS_DEEP_STUBS );
     SecurityFilterChain chain = mock( SecurityFilterChain.class );
-    when( http.securityMatcher( anyString() ) ).thenReturn( http );
+    when( http.securityMatcher( any( String[].class ) ) ).thenReturn( http );
     when( http.exceptionHandling( any() ) ).thenReturn( http );
     when( http.authorizeHttpRequests( any() ) ).thenReturn( http );
     when( http.addFilterBefore( any(), any() ) ).thenReturn( http );
@@ -232,7 +231,7 @@ public class WebSecurityConfigTest {
     SecurityFilterChain result = webSecurityConfig.filterChain( http );
 
     assertThat( result, is( notNullValue() ) );
-    verify( http ).securityMatcher( "/execution" );
+    verify( http ).securityMatcher( "/execution", "/api/v1/request/*/cancel" );
     verify( http ).build();
   }
 }
