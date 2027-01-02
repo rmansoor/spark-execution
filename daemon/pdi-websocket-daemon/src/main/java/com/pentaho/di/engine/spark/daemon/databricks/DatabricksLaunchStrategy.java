@@ -127,6 +127,10 @@ public class DatabricksLaunchStrategy implements SparkLaunchStrategy {
     if ( settings.getDriverTokenSecret() != null ) {
       env.put( com.crosswalkdata.di.engine.spark.daemon.DriverToken.ENV, settings.getDriverTokenSecret() );
     }
+    if ( settings.getClusterLogVolume() != null ) {
+      // the driver copies its own log files there too (DriverLogCopier): a run killed by its limit keeps its logs
+      env.put( "PDI_DRIVER_LOG_VOLUME", settings.getClusterLogVolume() + "/driver/" + requestId );
+    }
     if ( settings.getDriverCa() != null ) {
       env.put( com.crosswalkdata.di.engine.spark.daemon.DriverToken.CA_ENV, settings.getDriverCa() );
     }

@@ -104,6 +104,11 @@ public class SparkContextDriver {
   private boolean contextReady = false;
   private boolean reuseDriverSession = false;
   private SparkSession sparkSession = null;
+  /**
+   * False when a Spark session was running before this driver asked for one: on Databricks the runtime creates it
+   * before the job's main class runs, and stopping it ends the job run ("Spark became unavailable").
+   */
+  private boolean ownsSparkSession = true;
   private String userId = null;
   //request's queue
   private volatile boolean running = false;
@@ -145,6 +150,7 @@ public class SparkContextDriver {
         engineSupplier.get();
 
         LOG.atInfo().log( BaseMessages.getString( PKG, CREATING_SPARK_SESSION ) );
+        ownsSparkSession = !sparkSessionRunning();
         sparkSession = SparkSession.builder().getOrCreate();
 
         LOG.atInfo().log( BaseMessages.getString( PKG, CTX_READY, System.nanoTime() - ti ) );
@@ -257,15 +263,33 @@ public class SparkContextDriver {
         throwable );
     }
 
-    if ( sparkSession != null ) {
+    stopSparkSession();
+
+    LOG.atInfo().log( BaseMessages.getString( PKG, SHUTDOWN_CTX_DRV_COMPLETE ) );
+  }
+
+  /** @return true when a Spark session is already running in this JVM (Databricks creates one for the job) */
+  static boolean sparkSessionRunning() {
+    return SparkSession.getDefaultSession().isDefined() || SparkSession.getActiveSession().isDefined();
+  }
+
+  /** Stops the Spark session if this driver created it; the runtime's own session stays running. */
+  void stopSparkSession() {
+    if ( sparkSession == null ) {
+      LOG.atWarn().log( BaseMessages.getString( PKG, SPARK_SESSION_STOPPING_NULL ) );
+    } else if ( ownsSparkSession ) {
       LOG.atInfo().log( BaseMessages.getString( PKG, SPARK_SESSION_STOPPING ) );
       sparkSession.stop();
       LOG.atInfo().log( BaseMessages.getString( PKG, SPARK_SESSION_STOPPING_COMPLETE ) );
     } else {
-      LOG.atWarn().log( BaseMessages.getString( PKG, SPARK_SESSION_STOPPING_NULL ) );
+      LOG.atInfo().log( "Leaving the Spark session running: it was running before this driver (the runtime's)" );
     }
+  }
 
-    LOG.atInfo().log( BaseMessages.getString( PKG, SHUTDOWN_CTX_DRV_COMPLETE ) );
+  // for tests
+  void useSparkSession( SparkSession session, boolean owned ) {
+    this.sparkSession = session;
+    this.ownsSparkSession = owned;
   }
 
   protected Engine getEngine() {
