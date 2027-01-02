@@ -187,6 +187,9 @@ public class DatabricksLaunchStrategyTest {
     JsonNode cluster = strategy.submitRequest( request ).path( "tasks" ).get( 0 ).path( "new_cluster" );
     assertEquals( "/Volumes/main/pdi/artifacts/logs",
       cluster.path( "cluster_log_conf" ).path( "volumes" ).path( "destination" ).asText() );
+    assertTrue( cluster.path( "spark_env_vars" ).path( "PDI_DRIVER_LOG_VOLUME" ).asText(),
+      cluster.path( "spark_env_vars" ).path( "PDI_DRIVER_LOG_VOLUME" ).asText()
+        .startsWith( "/Volumes/main/pdi/artifacts/logs/driver/" ) );
     props.put( "databricks.launch.clusterLogVolume", "dbfs:/logs" );
     try {
       DatabricksLaunchSettings.from( props );

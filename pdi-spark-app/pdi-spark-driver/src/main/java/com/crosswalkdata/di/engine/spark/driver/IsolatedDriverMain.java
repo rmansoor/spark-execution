@@ -65,6 +65,11 @@ public final class IsolatedDriverMain {
     String main = System.getProperty( MAIN, DEFAULT_MAIN );
     PdiClassLoader loader = new PdiClassLoader( jars( folders ), IsolatedDriverMain.class.getClassLoader() );
     System.err.println( "PDI driver: " + loader.getURLs().length + " jars from " + folders + ", main " + main );
+    DriverLogCopier.startIfConfigured( System.getenv( DriverLogCopier.ENV ) );
+    int shared = shareWithExecutors( loader.getURLs() );
+    if ( shared > 0 ) {
+      System.err.println( "PDI driver: " + shared + " jars added to the running Spark context for the executors" );
+    }
     run( loader, main, args );
   }
 
@@ -81,6 +86,29 @@ public final class IsolatedDriverMain {
     } finally {
       thread.setContextClassLoader( previous );
     }
+  }
+
+  /**
+   * On Databricks the SparkContext exists before the job's main class runs, so its executors (on a single-node
+   * cluster, threads of this JVM) load task classes through the runtime's class loader, not the PDI loader: a task
+   * whose function is a Kettle class could not be deserialized. The PDI jars are added to that context, so executors
+   * load Kettle classes from them, in Spark's own per-executor class loader, not the runtime's class path.
+   *
+   * @return how many jars were added; 0 when no Spark session is running yet (the driver creates its own)
+   */
+  static int shareWithExecutors( URL[] jars ) {
+    scala.Option<org.apache.spark.sql.SparkSession> session = org.apache.spark.sql.SparkSession.getDefaultSession();
+    if ( session.isEmpty() ) {
+      session = org.apache.spark.sql.SparkSession.getActiveSession();
+    }
+    if ( session.isEmpty() ) {
+      return 0;
+    }
+    org.apache.spark.SparkContext context = session.get().sparkContext();
+    for ( URL jar : jars ) {
+      context.addJar( jar.toString() );
+    }
+    return jars.length;
   }
 
   /** The jars of each folder, in name order; a folder that is missing or holds no jar is an error. */
