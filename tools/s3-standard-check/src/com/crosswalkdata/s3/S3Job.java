@@ -125,6 +125,11 @@ public class S3Job {
 
     @Override public Iterator<Row> call( Iterator<Row> input ) throws Exception {
       if ( initEnvironment ) {
+        // In the standard-mode sandbox user.home is "?" and the cluster's environment variables don't arrive, so
+        // Kettle would look for "?/.kettle/kettle.properties". Give it a writable home of its own.
+        if ( System.getenv( "KETTLE_HOME" ) == null && System.getProperty( "KETTLE_HOME" ) == null ) {
+          System.setProperty( "KETTLE_HOME", java.nio.file.Files.createTempDirectory( "kettle-home" ).toString() );
+        }
         org.pentaho.di.core.KettleClientEnvironment.init();
       }
       org.pentaho.di.core.row.value.ValueMetaString text = new org.pentaho.di.core.row.value.ValueMetaString( "amount" );

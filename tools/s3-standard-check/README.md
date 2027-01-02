@@ -57,10 +57,16 @@ the functions from uploaded artifacts.
 | Probe | m5d.large (8 GB), run 861461810784976 | m5d.xlarge (16 GB), run 22294122152983 |
 |---|---|---|
 | kettle-rows-in-mapPartitions | FAIL `SparkOutOfMemoryError: Not enough memory to start sandbox` | **PASS** `2,bravo,75 / 4,delta,99 / 5,echo,51` |
-| kettle-environment-on-executor | FAIL (the same) | FAIL `UDF_USER_CODE_ERROR.GENERIC` (cause not recorded; the probe now records the chain) |
+| kettle-environment-on-executor | FAIL (the same) | FAIL `UDF_USER_CODE_ERROR.GENERIC`; run 616424722834026's logs: `Unable to read file '?/.kettle/kettle.properties'` |
 | metrics-through-observe | FAIL (the same) | **PASS** `rows_out=3` |
 | sparkContext / toJavaRDD / accumulator | refused `UNSUPPORTED_CONNECT_FEATURE` | refused `UNSUPPORTED_CONNECT_FEATURE` |
 | isolated-loader-on-driver | PASS (Kettle from the volume) | PASS |
 
 Standard mode runs Java functions in a sandbox that needs more memory than an 8 GB node has left. The jars must be on
 the Unity Catalog allowlist (one folder entry is enough), and the main class must be in a named package.
+
+Why the environment failed: inside the sandbox `user.home` is `?`, and the cluster's environment variables (such as
+`KETTLE_HOME`) don't arrive, so Kettle looks for `?/.kettle/kettle.properties`. The probe now sets the `KETTLE_HOME`
+system property to a temporary folder in the task, and Kettle creates its home there (checked locally from an empty
+folder). The Spark Connect client only gets the top error; the Kettle stack is in the driver's log4j log, delivered
+with `cluster_log_conf`.
