@@ -153,11 +153,14 @@ public class DatabricksLaunchStrategyTest {
       task.path( "libraries" ).get( 0 ).path( "jar" ).asText() );
     assertEquals( "/Volumes/main/pdi/artifacts/extra.jar", task.path( "libraries" ).get( 1 ).path( "jar" ).asText() );
     JsonNode conf = cluster.path( "spark_conf" );
-    String classPath = "/databricks/pdi/data-integration/lib/*:/databricks/pdi/data-integration/plugins/spark-execution-plugin/*";
-    assertEquals( classPath, conf.path( "spark.driver.extraClassPath" ).asText() );
-    assertEquals( classPath, conf.path( "spark.executor.extraClassPath" ).asText() );
+    // Databricks does not apply extraClassPath to its driver: the isolated main opens PDI's folders itself
+    assertTrue( conf.path( "spark.driver.extraClassPath" ).isMissingNode() );
+    assertTrue( conf.path( "spark.executor.extraClassPath" ).isMissingNode() );
+    assertEquals( "com.crosswalkdata.di.engine.spark.driver.IsolatedDriverMain",
+      task.path( "spark_jar_task" ).path( "main_class_name" ).asText() );
     String options = conf.path( "spark.executor.extraJavaOptions" ).asText();
-    assertEquals( options, conf.path( "spark.driver.extraJavaOptions" ).asText() );
+    assertEquals( "-Dpdi.isolated.main=com.pentaho.di.engine.spark.driver.SparkWebSocketMain " + options,
+      conf.path( "spark.driver.extraJavaOptions" ).asText() );
     assertTrue( options, options.startsWith( "-DarchiveDirNameExecutor=/databricks/pdi/pdi-spark-executor -DKETTLE_HOME=/tmp " ) );
     assertTrue( options, options.contains( "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED" ) );
     assertEquals( "/tmp", cluster.path( "spark_env_vars" ).path( "KETTLE_HOME" ).asText() );
