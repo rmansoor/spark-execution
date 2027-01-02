@@ -53,6 +53,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -114,5 +116,20 @@ public class SparkEngineTest extends BaseSparkTest {
 
     engine.shutdown();
 
+  }
+
+  /**
+   * The engine uses the Spark context it finds; it does not own it. On Databricks that context is the runtime's, and
+   * stopping it ends the job with "Spark became unavailable" (S2). Stopping an owned session is the driver's job.
+   */
+  @Test
+  public void shutdownLeavesTheSparkContextRunning() throws Exception {
+    SparkEngine engine = new SparkEngine( executorService, resolver );
+    engine.prepare( trans ).execute().get( 15, TimeUnit.SECONDS );
+
+    engine.shutdown();
+
+    assertFalse( "the engine stopped a Spark context it did not create", sparkSession.sparkContext().isStopped() );
+    assertTrue( executorService.isShutdown() );
   }
 }

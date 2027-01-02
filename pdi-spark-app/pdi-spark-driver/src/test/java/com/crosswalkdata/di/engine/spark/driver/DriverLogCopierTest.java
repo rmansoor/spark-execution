@@ -72,4 +72,27 @@ public class DriverLogCopierTest {
     assertNull( DriverLogCopier.startIfConfigured( null ) );
     assertNull( DriverLogCopier.startIfConfigured( " " ) );
   }
+
+  @Test
+  public void theCopiesCanGoThroughAHadoopFileSystem() throws Exception {
+    Path src = tmp.newFolder( "logs3" ).toPath();
+    Path dst = tmp.getRoot().toPath().resolve( "hadoop/run-3" );
+    Files.writeString( src.resolve( "log4j-active.log" ), "through hadoop\n" );
+    org.apache.hadoop.fs.FileSystem local = org.apache.hadoop.fs.FileSystem.getLocal(
+      new org.apache.hadoop.conf.Configuration() );
+    DriverLogCopier.Sink sink = DriverLogCopier.hadoop( local, new org.apache.hadoop.fs.Path( dst.toUri() ) );
+    try ( DriverLogCopier copier = new DriverLogCopier( src, dst.toString(), sink, 3600 ) ) {
+      assertEquals( 1, copier.copyNow() );
+    }
+    assertEquals( "through hadoop\n", Files.readString( dst.resolve( "log4j-active.log" ) ) );
+  }
+
+  @Test
+  public void withoutASparkSessionAVolumePathIsALocalFolder() throws Exception {
+    Path dst = tmp.getRoot().toPath().resolve( "plain" );
+    Path src = tmp.newFolder( "logs4" ).toPath();
+    Files.writeString( src.resolve( "stdout" ), "x" );
+    DriverLogCopier.sinkFor( dst.toString() ).write( "stdout", src.resolve( "stdout" ) );
+    assertEquals( "x", Files.readString( dst.resolve( "stdout" ) ) );
+  }
 }

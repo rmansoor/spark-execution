@@ -24,7 +24,6 @@
 package com.pentaho.di.engine.spark.impl;
 
 import com.pentaho.di.engine.spark.api.SparkOperationResolver;
-import org.apache.spark.api.java.JavaSparkContext;
 import org.pentaho.di.core.annotations.EnginePlugin;
 import org.pentaho.di.engine.api.Engine;
 import org.pentaho.di.engine.api.ExecutionContext;
@@ -39,7 +38,6 @@ import java.util.concurrent.ExecutorService;
 public class SparkEngine implements Engine {
   private final ExecutorService executorService;
   private final SparkOperationResolver resolver;
-  private JavaSparkContext javaSparkContext;
 
   public SparkEngine( ExecutorService executorService, SparkOperationResolver operationResolver ) {
     this.executorService = executorService;
@@ -51,25 +49,21 @@ public class SparkEngine implements Engine {
   }
 
   @Override public ExecutionContext prepare( Transformation trans ) {
-    SparkEngineContext sec = new SparkEngineContext( this, trans, resolver );
-    javaSparkContext = sec.getJavaSparkContext();
-    return sec;
+    return new SparkEngineContext( this, trans, resolver );
   }
 
   @Override public String getId() {
     return SparkEngine.class.getAnnotation( EnginePlugin.class ).id();
   }
 
+  /**
+   * Stops the engine's executor. The Spark context stays running: the engine takes the one it finds and does not own
+   * it. On Databricks it is the runtime's, and stopping it fails the job ("Spark became unavailable"). Whoever
+   * created the session stops it ({@code SparkContextDriver} does, when it created it).
+   */
   @Override public void shutdown() {
-    try {
-      if ( executorService != null ) {
-        executorService.shutdown();
-      }
-      if ( javaSparkContext != null ) {
-        javaSparkContext.close();
-      }
-    } catch ( Exception e ) {
-      //ignore
+    if ( executorService != null ) {
+      executorService.shutdown();
     }
   }
 
