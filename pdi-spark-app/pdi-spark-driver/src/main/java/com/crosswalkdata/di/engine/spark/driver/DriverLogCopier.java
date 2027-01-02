@@ -37,6 +37,10 @@ import java.util.concurrent.TimeUnit;
  * once more at the end, so the logs of a run that is killed (its time limit) can still be read. Databricks' own log
  * delivery (cluster_log_conf) did not deliver in S1/S2. Copies are whole-file overwrites: a volume takes sequential
  * writes of a new file, not appends. A failed copy is skipped and tried again at the next tick.
+ *
+ * <p>On Databricks the copies go through Hadoop's FileSystem of the running Spark context ({@code dbfs:/Volumes/...},
+ * the cluster's own Unity Catalog credentials: what Spark's Parquet write uses). The node's FUSE mount refused to
+ * create the folder ("Operation not permitted", S2).
  */
 public final class DriverLogCopier implements AutoCloseable {
   /** The environment variable naming the destination folder; unset = no copying. */
@@ -45,14 +49,39 @@ public final class DriverLogCopier implements AutoCloseable {
   static final Path DATABRICKS_LOGS = Path.of( "/databricks/driver/logs" );
   static final List<String> FILES = List.of( "log4j-active.log", "stdout", "stderr" );
 
+  /** Where a copy goes: a local folder, or a Hadoop FileSystem folder. */
+  interface Sink {
+    void write( String name, Path file ) throws IOException;
+  }
+
+  /** A local folder (tests, local runs). */
+  static Sink folder( Path dir ) {
+    return ( name, file ) -> {
+      Files.createDirectories( dir );
+      Files.copy( file, dir.resolve( name ), StandardCopyOption.REPLACE_EXISTING );
+    };
+  }
+
+  /** A folder of a Hadoop FileSystem ({@code dbfs:/Volumes/...} on Databricks). */
+  static Sink hadoop( org.apache.hadoop.fs.FileSystem fs, org.apache.hadoop.fs.Path dir ) {
+    return ( name, file ) -> fs.copyFromLocalFile( false, true, new org.apache.hadoop.fs.Path( file.toUri() ),
+      new org.apache.hadoop.fs.Path( dir, name ) );
+  }
+
   private final Path source;
-  private final Path destination;
+  private final String destination;
+  private final Sink sink;
   private final ScheduledExecutorService scheduler;
   private volatile boolean failureReported;
 
   DriverLogCopier( Path source, Path destination, long periodSeconds ) {
+    this( source, destination.toString(), folder( destination ), periodSeconds );
+  }
+
+  DriverLogCopier( Path source, String destination, Sink sink, long periodSeconds ) {
     this.source = source;
     this.destination = destination;
+    this.sink = sink;
     this.scheduler = Executors.newSingleThreadScheduledExecutor( r -> {
       Thread t = new Thread( r, "pdi-driver-log-copier" );
       t.setDaemon( true );
@@ -66,26 +95,39 @@ public final class DriverLogCopier implements AutoCloseable {
     if ( destination == null || destination.isBlank() ) {
       return null;
     }
-    DriverLogCopier copier = new DriverLogCopier( DATABRICKS_LOGS, Path.of( destination.trim() ), 30 );
+    String target = destination.trim();
+    DriverLogCopier copier = new DriverLogCopier( DATABRICKS_LOGS, target, sinkFor( target ), 30 );
     System.err.println( "PDI driver: copying " + DATABRICKS_LOGS + " to " + destination.trim() + " every 30 s" );
     Runtime.getRuntime().addShutdownHook( new Thread( copier::close, "pdi-driver-log-copier-last" ) );
     return copier;
   }
 
+  /**
+   * A {@code /Volumes/...} folder through the running Spark context's Hadoop FileSystem ({@code dbfs:}); a local
+   * folder when no Spark session is running.
+   */
+  static Sink sinkFor( String destination ) {
+    scala.Option<org.apache.spark.sql.SparkSession> session = org.apache.spark.sql.SparkSession.getDefaultSession();
+    if ( destination.startsWith( "/Volumes/" ) && session.isDefined() ) {
+      try {
+        org.apache.hadoop.conf.Configuration conf = session.get().sparkContext().hadoopConfiguration();
+        org.apache.hadoop.fs.Path dir = new org.apache.hadoop.fs.Path( "dbfs:" + destination );
+        return hadoop( dir.getFileSystem( conf ), dir );
+      } catch ( IOException e ) {
+        System.err.println( "PDI driver: no Hadoop file system for " + destination + " (" + e + "); copying locally" );
+      }
+    }
+    return folder( Path.of( destination ) );
+  }
+
   /** Copies each log file that exists; @return how many were copied */
   int copyNow() {
     int copied = 0;
-    try {
-      Files.createDirectories( destination );
-    } catch ( IOException e ) {
-      reportOnce( e );
-      return 0;
-    }
     for ( String name : FILES ) {
       Path from = source.resolve( name );
       if ( Files.isRegularFile( from ) ) {
         try {
-          Files.copy( from, destination.resolve( name ), StandardCopyOption.REPLACE_EXISTING );
+          sink.write( name, from );
           copied++;
         } catch ( IOException e ) {
           reportOnce( e );   // tried again at the next tick

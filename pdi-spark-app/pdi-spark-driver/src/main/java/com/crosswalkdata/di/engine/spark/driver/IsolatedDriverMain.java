@@ -66,11 +66,13 @@ public final class IsolatedDriverMain {
     PdiClassLoader loader = new PdiClassLoader( jars( folders ), IsolatedDriverMain.class.getClassLoader() );
     System.err.println( "PDI driver: " + loader.getURLs().length + " jars from " + folders + ", main " + main );
     DriverLogCopier.startIfConfigured( System.getenv( DriverLogCopier.ENV ) );
+    DriverDiagnostics.install();
     int shared = shareWithExecutors( loader.getURLs() );
     if ( shared > 0 ) {
       System.err.println( "PDI driver: " + shared + " jars added to the running Spark context for the executors" );
     }
     run( loader, main, args );
+    System.err.println( "PDI driver: " + main + ".main returned" );
   }
 
   /** Runs {@code main} from {@code loader}, with the loader as the thread's context class loader (Spark uses it). */
