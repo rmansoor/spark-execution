@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info><name>s2</name><description>S2: CSV, filter, Parquet to S3</description><trans_version/><trans_type>Normal</trans_type><directory>/</directory>
+    <parameters><parameter><name>INPUT_FILE</name><default_value/><description>The CSV file</description></parameter><parameter><name>OUTPUT_PATH</name><default_value/><description>The Parquet output (a folder on Spark), e.g. s3a://s2-local/out</description></parameter></parameters><log></log><size_rowset>10000</size_rowset><sleep_time_empty>50</sleep_time_empty><sleep_time_full>50</sleep_time_full>
+    <unique_connections>N</unique_connections><feedback_shown>Y</feedback_shown><feedback_size>50000</feedback_size><using_thread_priorities>Y</using_thread_priorities>
+    <shared_objects_file/><capture_step_performance>N</capture_step_performance><step_performance_capturing_delay>1000</step_performance_capturing_delay>
+    <step_performance_capturing_size_limit>100</step_performance_capturing_size_limit><dependencies></dependencies><partitionschemas></partitionschemas>
+    <slaveservers></slaveservers><clusterschemas></clusterschemas><created_user>-</created_user><modified_user>-</modified_user><key_for_session_key/><is_key_private>N</is_key_private>
+  </info>
+  <notepads></notepads>
+  <order>
+    <hop><from>Read CSV</from><to>Filter</to><enabled>Y</enabled></hop>
+    <hop><from>Filter</from><to>Write Parquet</to><enabled>Y</enabled></hop>
+  </order>
+  <step><name>Read CSV</name><type>CsvInput</type><description/><distribute>Y</distribute><custom_distribution/><copies>1</copies><partitioning><method>none</method><schema_name/></partitioning>
+    <filename>${INPUT_FILE}</filename><filename_field/><rownum_field/><include_filename>N</include_filename>
+    <separator>,</separator><enclosure>&quot;</enclosure><header>Y</header><buffer_size>50000</buffer_size>
+    <lazy_conversion>N</lazy_conversion><add_filename_result>N</add_filename_result><parallel>N</parallel><encoding>UTF-8</encoding>
+    <fields><field><name>id</name><type>Integer</type><format/><currency/><decimal/><group/><length>-1</length><precision>-1</precision><trim_type>none</trim_type></field><field><name>name</name><type>String</type><format/><currency/><decimal/><group/><length>-1</length><precision>-1</precision><trim_type>none</trim_type></field><field><name>amount</name><type>Integer</type><format/><currency/><decimal/><group/><length>-1</length><precision>-1</precision><trim_type>none</trim_type></field></fields>
+    <cluster_schema/><remotesteps><input></input><output></output></remotesteps><GUI><xloc>100</xloc><yloc>100</yloc><draw>Y</draw></GUI></step>
+  <step><name>Filter</name><type>FilterRows</type><description/><distribute>Y</distribute><custom_distribution/><copies>1</copies><partitioning><method>none</method><schema_name/></partitioning>
+    <send_true_to>Write Parquet</send_true_to><send_false_to/>
+    <compare><condition><negated>N</negated><leftvalue>amount</leftvalue><function>&gt;</function><rightvalue/>
+      <value><name>constant</name><type>Integer</type><text>50</text><length>-1</length><precision>0</precision><isnull>N</isnull><mask>####0;-####0</mask></value>
+    </condition></compare>
+    <cluster_schema/><remotesteps><input></input><output></output></remotesteps><GUI><xloc>250</xloc><yloc>100</yloc><draw>Y</draw></GUI></step>
+  <step><name>Write Parquet</name><type>DuckDBParquetOutput</type><description/><distribute>Y</distribute><custom_distribution/><copies>1</copies><partitioning><method>none</method><schema_name/></partitioning>
+    <filename>${OUTPUT_PATH}</filename><extension>parquet</extension><overwrite>Y</overwrite><create_parent_folder>Y</create_parent_folder>
+    <include_date>N</include_date><include_time>N</include_time><specify_date_format>N</specify_date_format><date_format/>
+    <add_to_result>N</add_to_result><compression>SNAPPY</compression><row_group_size/><memory_limit/>
+    <fields>
+      <field><stream_name>id</stream_name><column>id</column><parquet_type>BIGINT</parquet_type><precision/><scale/></field>
+      <field><stream_name>name</stream_name><column>name</column><parquet_type>VARCHAR</parquet_type><precision/><scale/></field>
+      <field><stream_name>amount</stream_name><column>amount</column><parquet_type>INTEGER</parquet_type><precision/><scale/></field>
+    </fields>
+    <cluster_schema/><remotesteps><input></input><output></output></remotesteps><GUI><xloc>400</xloc><yloc>100</yloc><draw>Y</draw></GUI></step>
+</transformation>

@@ -123,6 +123,13 @@ public class DatabricksLaunchStrategy implements SparkLaunchStrategy {
     if ( StringUtils.isNotBlank( config.getLicenseActivation() ) ) {
       env.put( LICENSE_ENV, config.getLicenseActivation().trim() );
     }
+    // S2: the driver's callback token is only a secret-scope reference here; Databricks fills it in on the cluster
+    if ( settings.getDriverTokenSecret() != null ) {
+      env.put( com.crosswalkdata.di.engine.spark.daemon.DriverToken.ENV, settings.getDriverTokenSecret() );
+    }
+    if ( settings.getDriverCa() != null ) {
+      env.put( com.crosswalkdata.di.engine.spark.daemon.DriverToken.CA_ENV, settings.getDriverCa() );
+    }
     Map<String, String> sparkConf = new LinkedHashMap<>();
     List<String> libraries = new ArrayList<>();
     List<String> initScripts = new ArrayList<>();

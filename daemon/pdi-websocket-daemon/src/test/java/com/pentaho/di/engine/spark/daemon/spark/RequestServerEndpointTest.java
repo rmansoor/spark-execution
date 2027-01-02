@@ -30,6 +30,7 @@ import jakarta.websocket.RemoteEndpoint;
 import jakarta.websocket.Session;
 import org.pentaho.di.engine.api.events.ErrorEvent;
 import org.pentaho.di.engine.api.remote.DriverSessionClosed;
+import org.pentaho.di.engine.api.remote.ExecutionFetchRequest;
 import org.pentaho.di.engine.api.remote.StopMessage;
 import org.pentaho.di.engine.api.events.LogEvent;
 import org.pentaho.di.engine.api.events.MetricsEvent;
@@ -969,5 +970,40 @@ public class RequestServerEndpointTest {
     verify( remote, org.mockito.Mockito.timeout( 5000 ) ).sendObject( sent.capture() );
     assertTrue( sent.getValue() instanceof StopMessage );
     assertTrue( ( (StopMessage) sent.getValue() ).operationFailed() );
+  }
+
+  // ── S2: the driver token ────────────────────────────────────────────────
+
+  @Test
+  public void withoutADaemonTokenDriverMessagesAreAccepted() {
+    when( config.getDriverTokenSecretRef() ).thenReturn( null );
+    assertTrue( requestServerEndpoint.driverMayConnect( session ) );
+  }
+
+  @Test
+  public void withADaemonTokenADriverWithoutItIsRefusedAndClosed() throws Exception {
+    java.io.File token = java.io.File.createTempFile( "driver-token", ".txt" );
+    token.deleteOnExit();
+    java.nio.file.Files.writeString( token.toPath(), "the-token" );
+    when( config.getDriverTokenSecretRef() ).thenReturn( "file:" + token );
+    when( session.getId() ).thenReturn( TEST_SESSION_ID );
+
+    requestServerEndpoint.onMessage( mock( ExecutionFetchRequest.class ), session );
+
+    verify( session ).close( any( CloseReason.class ) );
+    verify( sessionTracker, never() ).getRequestData( anyString() );
+
+    userProperties.put( com.crosswalkdata.di.engine.spark.daemon.DriverToken.AUTHENTICATED, Boolean.TRUE );
+    assertTrue( "a connection that showed the token", requestServerEndpoint.driverMayConnect( session ) );
+  }
+
+  @Test
+  public void onlyDriverMessagesNeedTheToken() {
+    assertTrue( RequestServerEndpoint.isDriverMessage( mock( ExecutionFetchRequest.class ) ) );
+    assertTrue( RequestServerEndpoint.isDriverMessage( mock( org.pentaho.di.engine.api.events.PDIEvent.class ) ) );
+    assertTrue( RequestServerEndpoint.isDriverMessage( mock( DriverSessionClosed.class ) ) );
+    assertFalse( "Pan's request", RequestServerEndpoint.isDriverMessage(
+      mock( org.pentaho.di.engine.api.remote.ExecutionRequest.class ) ) );
+    assertFalse( "Pan's or the driver's stop", RequestServerEndpoint.isDriverMessage( mock( StopMessage.class ) ) );
   }
 }

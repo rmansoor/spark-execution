@@ -168,6 +168,38 @@ public class DatabricksLaunchStrategyTest {
   }
 
   @Test
+  public void theDriverTokenIsOnlyASecretScopeReferenceInTheSubmit() throws Exception {
+    props.put( "databricks.launch.driverTokenSecret", "{{secrets/pdi/daemon-token}}" );
+    props.put( "databricks.launch.driverCa", "/Volumes/main/pdi/artifacts/daemon-ca.pem" );
+    DatabricksLaunchStrategy strategy = new DatabricksLaunchStrategy( config, DatabricksLaunchSettings.from( props ),
+      new RecordingRuns(), util, null, 1, 3 );
+    JsonNode env = strategy.submitRequest( request ).path( "tasks" ).get( 0 ).path( "new_cluster" )
+      .path( "spark_env_vars" );
+    assertEquals( "{{secrets/pdi/daemon-token}}", env.path( "PDI_DAEMON_TOKEN" ).asText() );
+    assertEquals( "/Volumes/main/pdi/artifacts/daemon-ca.pem", env.path( "PDI_DAEMON_CA" ).asText() );
+  }
+
+  @Test
+  public void aPastedTokenIsRefusedAndNotRepeated() {
+    props.put( "databricks.launch.driverTokenSecret", "s3cr3t-pasted-value" );
+    try {
+      DatabricksLaunchSettings.from( props );
+      fail( "a literal token" );
+    } catch ( IllegalArgumentException e ) {
+      assertFalse( e.getMessage(), e.getMessage().contains( "s3cr3t-pasted-value" ) );
+      assertTrue( e.getMessage(), e.getMessage().contains( "{{secrets/<scope>/<key>}}" ) );
+    }
+    props.put( "databricks.launch.driverTokenSecret", "{{secrets/pdi/daemon-token}}" );
+    props.put( "databricks.launch.driverCa", "/tmp/ca.pem" );
+    try {
+      DatabricksLaunchSettings.from( props );
+      fail( "a CA outside a volume" );
+    } catch ( IllegalArgumentException e ) {
+      assertTrue( e.getMessage(), e.getMessage().contains( "driverCa" ) );
+    }
+  }
+
+  @Test
   public void aFailedStagingFailsTheLaunchBeforeAnySubmit() {
     props.put( "databricks.launch.stage.volume", "/Volumes/main/pdi/artifacts" );
     props.put( "databricks.launch.stage.bundle", "/opt/pdi/pdi-spark-driver.zip" );

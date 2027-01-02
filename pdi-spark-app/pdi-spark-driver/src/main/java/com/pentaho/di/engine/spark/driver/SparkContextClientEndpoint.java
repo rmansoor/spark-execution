@@ -129,11 +129,15 @@ public class SparkContextClientEndpoint extends Endpoint {
         }
       }
 
-      websocketSupplier.get().connectToServer( this, ClientEndpointConfig.Builder.create()
+      // S2: the driver token (PDI_DAEMON_TOKEN) and, for wss, the daemon's own CA (PDI_DAEMON_CA)
+      WebSocketContainer container = websocketSupplier.get();
+      com.crosswalkdata.di.engine.spark.driver.DaemonCallback.configure( container, uri, System::getenv );
+      container.connectToServer( this, ClientEndpointConfig.Builder.create()
         .encoders( Collections.singletonList( MessageEncoder.class ) )
         .decoders( Collections.singletonList( MessageDecoder.class ) )
-        .configurator( new SessionConfigurator( uri, sparkContextDriver.getDriverSecurityKeyTab(),
-          sparkContextDriver.getDriverSecurityPrincipal() ) )
+        .configurator( com.crosswalkdata.di.engine.spark.driver.DaemonCallback.withToken(
+          new SessionConfigurator( uri, sparkContextDriver.getDriverSecurityKeyTab(),
+            sparkContextDriver.getDriverSecurityPrincipal() ), System.getenv( "PDI_DAEMON_TOKEN" ) ) )
         .build(), uri );
     } catch ( Exception e ) {
       throw new SparkEngineException( e );

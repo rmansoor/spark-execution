@@ -165,6 +165,7 @@ public class SparkConfigGenerator {
       // (e.g. Kubernetes pod labels for request-id-based pod identification).
       sparkResourceManagerService.enrichSparkProperties( allSparkProperties, requestId );
       addLicenseActivation( allSparkProperties );
+      addDriverCallback( allSparkProperties );
 
       // add all spark properties to default config properties
       for ( Map.Entry<String, String> propEntry : allSparkProperties.entrySet() ) {
@@ -519,6 +520,24 @@ public class SparkConfigGenerator {
     }
     for ( String name : LICENSE_ENV_PROPERTIES ) {
       sparkProperties.put( name, activation.trim() );
+    }
+  }
+
+  /**
+   * S2: the driver's callback token and CA for drivers that run in the cluster (YARN application master, Kubernetes
+   * driver pod). The token's name contains "token", so Spark's default redaction pattern hides it in the UI and logs.
+   * Like the activation, it is not recorded in the config setter map.
+   */
+  void addDriverCallback( Map<String, String> sparkProperties ) {
+    String token = com.crosswalkdata.di.engine.spark.daemon.DriverToken.expected( config.getDriverTokenSecretRef() );
+    String ca = StringUtils.trimToNull( config.getDriverCa() );
+    for ( String prefix : List.of( "spark.yarn.appMasterEnv.", "spark.kubernetes.driverEnv." ) ) {
+      if ( token != null ) {
+        sparkProperties.put( prefix + com.crosswalkdata.di.engine.spark.daemon.DriverToken.ENV, token );
+      }
+      if ( ca != null ) {
+        sparkProperties.put( prefix + com.crosswalkdata.di.engine.spark.daemon.DriverToken.CA_ENV, ca );
+      }
     }
   }
 

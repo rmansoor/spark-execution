@@ -27,6 +27,10 @@ import org.springframework.beans.factory.BeanFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 
+import com.crosswalkdata.di.engine.spark.daemon.DriverToken;
+import com.pentaho.di.engine.spark.daemon.ApplicationProperties;
+import jakarta.websocket.HandshakeResponse;
+import jakarta.websocket.server.HandshakeRequest;
 import jakarta.websocket.server.ServerEndpointConfig;
 
 /**
@@ -44,6 +48,19 @@ public class SpringBootConfigurator extends ServerEndpointConfig.Configurator im
   @Override
   public <T> T getEndpointInstance( Class<T> clazz ) throws InstantiationException {
     return context.getBean( clazz );
+  }
+
+  /**
+   * Records whether the connection showed the driver token (S2): the endpoint refuses driver messages without it when
+   * the daemon has a token. The user properties are the connection's own (Tomcat copies them per handshake).
+   */
+  @Override
+  public void modifyHandshake( ServerEndpointConfig sec, HandshakeRequest request, HandshakeResponse response ) {
+    super.modifyHandshake( sec, request, response );
+    String expected = context == null ? null
+      : DriverToken.expected( context.getBean( ApplicationProperties.class ).getDriverTokenSecretRef() );
+    sec.getUserProperties().put( DriverToken.AUTHENTICATED,
+      expected != null && DriverToken.matches( expected, DriverToken.presented( request.getHeaders() ) ) );
   }
 
   @Override
