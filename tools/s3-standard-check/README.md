@@ -1,0 +1,50 @@
+# S3 (CWDI-263): Kettle code in Dataset.mapPartitions on standard access mode
+
+Databricks standard access mode has no `SparkContext`, no RDD API and, from Runtime 15.4, supports Java and Scala
+`Dataset.map`/`mapPartitions`. Libraries must be on the Unity Catalog allowlist. This probe asks whether Kettle code
+runs in that setup, and records which parts of today's engine are refused. Each probe catches its own error, so one
+run answers all of them.
+
+| Probe | What it does |
+|---|---|
+| `kettle-rows-in-mapPartitions` | CSV as `Dataset<Row>`; a Java `MapPartitionsFunction` converts to Kettle `RowMeta`/`ValueMeta*` and keeps `amount > 50` with Kettle's compare; Parquet out |
+| `kettle-environment-on-executor` | the same after `KettleClientEnvironment.init()` in the task |
+| `metrics-through-observe` | the output row count through `Dataset.observe` (public API, no accumulator) |
+| `sparkContext`, `toJavaRDD`, `accumulator` | what today's engine uses |
+| `isolated-loader-on-driver` | IsolatedDriverMain's approach: Kettle from a folder of jars, with only the platform loader as parent |
+
+Output: `PASS name: ...` / `FAIL name: ...` lines on stdout, and the same as JSON under the report folder.
+
+## Run it locally
+
+```bash
+export SPARK_HOME=<Spark 4.0.1 distribution> PDI_LIB=<PDI 3.x>/data-integration/lib LICENSE_FILE=<dev .helixact>
+tools/s3-standard-check/run.sh classic   # local-cluster: separate executor JVMs, jars through spark.jars
+tools/s3-standard-check/run.sh connect   # a local Spark Connect server; the client uploads the jars as artifacts
+```
+
+`connect` is the nearest local stand-in for standard access mode. The client has no SparkContext and the server runs
+the functions from uploaded artifacts.
+
+## What it needs on Databricks (from the local runs)
+
+- Kettle as jars only: `kettle-core`, `kettle-engine`, `kettle-license`, `pdi-engine-api`, `pentaho-encryption-support`,
+  and the commons, Guava and Jackson jars `run.sh` lists.
+- `data-integration/classes` packed as a jar (`pdi-classes.jar`) with `kettle-password-encoder-plugins.xml` and
+  `pdi-product.properties`. Without it, `KettleClientEnvironment.init()` fails with "Unable to find plugin with ID
+  'Kettle'". PDI's `log4j2.xml` is left out so it can't replace the runtime's logging setup.
+- On a Connect client, `SparkSession.builder().remote(...)` in Spark 4.0.1 set an auth token and so switched to TLS
+  against a plaintext local server. The probe uses the Connect client's own builder for the local run only
+  (`SPARK_REMOTE` set); on Databricks it takes the runtime's session.
+
+## Result (2 Jan 2027, macOS arm64, JDK 17, Spark 4.0.1, PDI 3.0.0)
+
+| Probe | classic | connect |
+|---|---|---|
+| kettle-rows-in-mapPartitions | PASS `2,bravo,75 / 4,delta,99 / 5,echo,51` | PASS, same rows |
+| kettle-environment-on-executor | PASS, same rows | PASS, same rows |
+| metrics-through-observe | PASS `rows_out=3` | PASS `rows_out=3` |
+| sparkContext | PASS | FAIL `UNSUPPORTED_CONNECT_FEATURE.SESSION_SPARK_CONTEXT` |
+| toJavaRDD | PASS | FAIL `UNSUPPORTED_CONNECT_FEATURE.RDD` |
+| accumulator | PASS | FAIL `UNSUPPORTED_CONNECT_FEATURE.SESSION_SPARK_CONTEXT` |
+| isolated-loader-on-driver | PASS | PASS |
