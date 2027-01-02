@@ -46,6 +46,7 @@ public class ArchivesValidator {
   private static final String ARCHIVE_DIR_NAME_METASTORE_ERROR_MISSING = "archiveDirNameMetastore.error.missing";
   private static final String ARCHIVE_DIR_NAME_EXECUTOR_ERROR_MISSING = "archiveDirExecutor.error.missing";
   private static final String KUBERNETES_IMAGE_ARCHIVES_NOT_REQUIRED = "archives.info.kubernetesImage";
+  private static final String DATABRICKS_ARCHIVES_NOT_REQUIRED = "archives.info.databricks";
   static final String BEAN_KUBERNETES_IMAGE_SPARK_APP = "kubernetesImageSparkApp";
   private static final String KUBERNETES_MASTER_PREFIX = "k8s://";
   private static final String SPARK_ARCHIVE_DIRECTORY_NANE_DELIMINATOR = "#";
@@ -79,7 +80,10 @@ public class ArchivesValidator {
       LOG.debug( messages.get( ValidatorHelper.VLD_START_DBG_MSG, messages.get( TEST_MODULE ) ) );
 
       String imageSparkApp = BeanUtils.getProperty( obj, BEAN_KUBERNETES_IMAGE_SPARK_APP );
-      if ( isKubernetesMaster( sparkMaster ) && imageSparkApp != null && !imageSparkApp.isBlank() ) {
+      if ( "databricks".equalsIgnoreCase( sparkMaster ) ) {
+        // the staged bundle's init script unpacks both assemblies on every node (ArtifactStager)
+        LOG.info( messages.get( DATABRICKS_ARCHIVES_NOT_REQUIRED ) );
+      } else if ( isKubernetesMaster( sparkMaster ) && imageSparkApp != null && !imageSparkApp.isBlank() ) {
         // The container image carries PDI, with both assemblies unpacked in the Spark working directory
         // (assemblies/k8s-image). Nothing has to be shipped with spark.archives.
         LOG.info( messages.get( KUBERNETES_IMAGE_ARCHIVES_NOT_REQUIRED ) );

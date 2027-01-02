@@ -180,6 +180,23 @@ public class DatabricksLaunchStrategyTest {
   }
 
   @Test
+  public void clusterLogsGoToTheVolumeFolder() throws Exception {
+    props.put( "databricks.launch.clusterLogVolume", "/Volumes/main/pdi/artifacts/logs" );
+    DatabricksLaunchStrategy strategy = new DatabricksLaunchStrategy( config, DatabricksLaunchSettings.from( props ),
+      new RecordingRuns(), util, null, 1, 3 );
+    JsonNode cluster = strategy.submitRequest( request ).path( "tasks" ).get( 0 ).path( "new_cluster" );
+    assertEquals( "/Volumes/main/pdi/artifacts/logs",
+      cluster.path( "cluster_log_conf" ).path( "volumes" ).path( "destination" ).asText() );
+    props.put( "databricks.launch.clusterLogVolume", "dbfs:/logs" );
+    try {
+      DatabricksLaunchSettings.from( props );
+      fail( "not a volume" );
+    } catch ( IllegalArgumentException e ) {
+      assertTrue( e.getMessage(), e.getMessage().contains( "clusterLogVolume" ) );
+    }
+  }
+
+  @Test
   public void workersMeansNoSingleNodeSettings() throws Exception {
     props.put( "databricks.launch.workers", "2" );
     DatabricksLaunchStrategy strategy = new DatabricksLaunchStrategy( config, DatabricksLaunchSettings.from( props ),

@@ -510,6 +510,10 @@ public class ValidatorHelper {
     sparkMasterRegexes.add( new Regex( PATTERN_LOCAL_OR_YARN, null ) ); // not matching any groups by names
     sparkMasterRegexes.add( SparkMasterRegex.KUBERNETES_REGEX() );
 
+    // spark.master=databricks selects the Databricks launch strategy (DatabricksLaunchConfig), not a Spark master URL
+    if ( "databricks".equalsIgnoreCase( masterUrl ) ) {
+      return true;
+    }
     if ( masterUrl == null || !sparkMasterRegexes.stream()
         .anyMatch( scalaRegex -> scalaRegex.findFirstIn( masterUrl ).isDefined() ) ) {
       constraintValidatorContext.buildConstraintViolationWithTemplate( errorMessage )

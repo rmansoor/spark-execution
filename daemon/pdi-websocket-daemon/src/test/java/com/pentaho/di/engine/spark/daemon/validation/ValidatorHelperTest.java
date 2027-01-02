@@ -886,6 +886,13 @@ public class ValidatorHelperTest {
 
   // Tests for verifyMasterUrl method
   @Test
+  public void testVerifyMasterUrl_DatabricksSelectsTheDatabricksStrategy() {
+    assertTrue( ValidatorHelper.verifyMasterUrl( "databricks", TEST_ERROR_MESSAGE, constraintValidatorContext ) );
+    assertTrue( ValidatorHelper.verifyMasterUrl( "Databricks", TEST_ERROR_MESSAGE, constraintValidatorContext ) );
+    verify( constraintValidatorContext, never() ).buildConstraintViolationWithTemplate( anyString() );
+  }
+
+  @Test
   public void testVerifyMasterUrl_WithValidLocalUrl_ShouldReturnTrue() {
     // Act
     boolean result = ValidatorHelper.verifyMasterUrl( "local", TEST_ERROR_MESSAGE, constraintValidatorContext );

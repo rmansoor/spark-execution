@@ -82,6 +82,10 @@ public final class DatabricksSubmitRequest {
     sparkConf.forEach( conf::put );
     ObjectNode env = cluster.putObject( "spark_env_vars" );
     envVars.forEach( env::put );
+    if ( settings.getClusterLogVolume() != null ) {
+      cluster.putObject( "cluster_log_conf" ).putObject( "volumes" ).put( "destination",
+        settings.getClusterLogVolume() );
+    }
     if ( !initScripts.isEmpty() ) {
       ArrayNode scripts = cluster.putArray( "init_scripts" );
       initScripts.forEach( script -> scripts.addObject().putObject( "volumes" ).put( "destination", script ) );

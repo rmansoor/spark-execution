@@ -52,6 +52,8 @@ import java.util.stream.Collectors;
  * # optional (S2): the driver's callback token, as a secret-scope reference (never the value), and the CA it trusts
  * databricks.launch.driverTokenSecret={{secrets/pdi/daemon-token}}
  * databricks.launch.driverCa=/Volumes/main/pdi/artifacts/daemon-ca.pem
+ * # optional: the job cluster delivers its driver and executor logs to this volume folder
+ * databricks.launch.clusterLogVolume=/Volumes/main/pdi/artifacts/logs
  * </pre>
  * With staging, each run's cluster gets the staged init script (it unpacks the bundle in /databricks/pdi on every
  * node), the staged driver jar as its first library, and the class path and JVM options for that folder.
@@ -69,6 +71,7 @@ public final class DatabricksLaunchSettings {
   private final String policyId;
   private String driverTokenSecret;
   private String driverCa;
+  private String clusterLogVolume;
   private final int timeoutSeconds;
   private final Staging staging;
 
@@ -165,7 +168,20 @@ public final class DatabricksLaunchSettings {
       }
       settings.driverCa = ca.trim();
     }
+    String logs = property.apply( PREFIX + "clusterLogVolume" );
+    if ( logs != null && !logs.isBlank() ) {
+      if ( !logs.trim().startsWith( "/Volumes/" ) ) {
+        throw new IllegalArgumentException( PREFIX + "clusterLogVolume: " + logs.trim() + " is not a Unity Catalog "
+          + "volume folder (/Volumes/...)" );
+      }
+      settings.clusterLogVolume = logs.trim();
+    }
     return settings;
+  }
+
+  /** The volume folder the job cluster delivers its logs to, or null. */
+  public String getClusterLogVolume() {
+    return clusterLogVolume;
   }
 
   private static final java.util.regex.Pattern SECRET_SCOPE_REFERENCE =
