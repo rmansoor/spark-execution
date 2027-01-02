@@ -53,6 +53,14 @@ spark.driver.host=127.0.0.1           # macOS: the local executor can't fetch ja
 On Databricks the driver gets the token from a secret scope: `databricks.launch.driverTokenSecret=
 {{secrets/<scope>/<key>}}` (a literal value is refused) and `databricks.launch.driverCa=/Volumes/.../ca.pem`.
 
+## Who stops the Spark context
+
+The Spark engine never stops a Spark context it did not create: `SparkEngine.shutdown()` stops only its own executor.
+The driver (`SparkContextDriver`) stops the session at the end of a run, after success or failure, and only when it
+created that session. Here and on Kubernetes or YARN it did, so it stops it. On Databricks the runtime created it
+before the JAR task started, so the driver leaves it running. Stopping it there fails the job with "Spark became
+unavailable during the run" even when the transformation succeeded.
+
 ## Result (1 Jan 2027, macOS arm64, JDK 17, PDI 3.0.0, Spark 4.0.1 local[2], MinIO)
 
 All 7 checks pass. Found on the way and fixed in the kit: the template's driver JVM options must stay
