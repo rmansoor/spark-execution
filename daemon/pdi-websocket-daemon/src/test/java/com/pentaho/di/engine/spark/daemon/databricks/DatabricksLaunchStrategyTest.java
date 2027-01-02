@@ -168,6 +168,28 @@ public class DatabricksLaunchStrategyTest {
   }
 
   @Test
+  public void zeroWorkersIsASingleNodeCluster() throws Exception {
+    props.put( "databricks.launch.workers", "0" );
+    DatabricksLaunchStrategy strategy = new DatabricksLaunchStrategy( config, DatabricksLaunchSettings.from( props ),
+      new RecordingRuns(), util, null, 1, 3 );
+    JsonNode cluster = strategy.submitRequest( request ).path( "tasks" ).get( 0 ).path( "new_cluster" );
+    assertEquals( 0, cluster.path( "num_workers" ).asInt() );
+    assertEquals( "singleNode", cluster.path( "spark_conf" ).path( "spark.databricks.cluster.profile" ).asText() );
+    assertEquals( "local[*,4]", cluster.path( "spark_conf" ).path( "spark.master" ).asText() );
+    assertEquals( "SingleNode", cluster.path( "custom_tags" ).path( "ResourceClass" ).asText() );
+  }
+
+  @Test
+  public void workersMeansNoSingleNodeSettings() throws Exception {
+    props.put( "databricks.launch.workers", "2" );
+    DatabricksLaunchStrategy strategy = new DatabricksLaunchStrategy( config, DatabricksLaunchSettings.from( props ),
+      new RecordingRuns(), util, null, 1, 3 );
+    JsonNode cluster = strategy.submitRequest( request ).path( "tasks" ).get( 0 ).path( "new_cluster" );
+    assertTrue( cluster.path( "spark_conf" ).path( "spark.databricks.cluster.profile" ).isMissingNode() );
+    assertTrue( cluster.path( "custom_tags" ).isMissingNode() );
+  }
+
+  @Test
   public void theDriverTokenIsOnlyASecretScopeReferenceInTheSubmit() throws Exception {
     props.put( "databricks.launch.driverTokenSecret", "{{secrets/pdi/daemon-token}}" );
     props.put( "databricks.launch.driverCa", "/Volumes/main/pdi/artifacts/daemon-ca.pem" );
