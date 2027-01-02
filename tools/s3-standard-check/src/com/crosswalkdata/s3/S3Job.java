@@ -21,6 +21,8 @@
  *  *
  *  */
 
+package com.crosswalkdata.s3;
+
 import org.apache.spark.api.java.function.MapPartitionsFunction;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
@@ -48,6 +50,9 @@ import static org.apache.spark.sql.functions.lit;
  * S3 (CWDI-263): can Kettle code run inside Dataset.mapPartitions on Databricks standard access mode, and what of
  * today's engine (SparkContext, RDD, accumulators) is refused there? Every probe catches its own error, so one run
  * answers all of them. Lines "PASS name: ..." / "FAIL name: ..." go to stdout; the same as JSON to args[2] if set.
+ * <p>
+ * In a named package: on standard access mode Databricks starts a JAR task through its Scala kernel, which cannot
+ * refer to a class in the default package ("not found: value S3Job").
  * <p>
  * args: input CSV (id,name,amount), output folder, [report folder], [folder of jars for the isolated-loader probe],
  * [jars to upload as artifacts, for a Spark Connect client, separated by ',']
@@ -178,9 +183,19 @@ public class S3Job {
     try {
       RESULTS.put( name, "PASS " + check.call() );
     } catch ( Throwable t ) {
-      String msg = String.valueOf( t.getMessage() ).split( "\n" )[ 0 ];
-      RESULTS.put( name, "FAIL " + t.getClass().getName() + ": " + ( msg.length() > 300 ? msg.substring( 0, 300 ) : msg ) );
+      RESULTS.put( name, "FAIL " + causes( t ) );
     }
+  }
+
+  /** The whole cause chain, one "class: first line" per level, so a task error shows its root cause. */
+  static String causes( Throwable t ) {
+    StringBuilder b = new StringBuilder();
+    for ( Throwable c = t; c != null && b.length() < 2000; c = c.getCause() == c ? null : c.getCause() ) {
+      String msg = String.valueOf( c.getMessage() ).split( "\n" )[ 0 ];
+      b.append( b.length() == 0 ? "" : " <- caused by " ).append( c.getClass().getName() ).append( ": " )
+        .append( msg.length() > 300 ? msg.substring( 0, 300 ) : msg );
+    }
+    return b.toString();
   }
 
   static String json() {

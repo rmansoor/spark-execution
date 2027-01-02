@@ -33,6 +33,9 @@ the functions from uploaded artifacts.
 - `data-integration/classes` packed as a jar (`pdi-classes.jar`) with `kettle-password-encoder-plugins.xml` and
   `pdi-product.properties`. Without it, `KettleClientEnvironment.init()` fails with "Unable to find plugin with ID
   'Kettle'". PDI's `log4j2.xml` is left out so it can't replace the runtime's logging setup.
+- The main class must be in a named package (`com.crosswalkdata.s3.S3Job`). On standard access mode Databricks starts
+  a JAR task through its Scala kernel, which can't refer to a class in the default package: Databricks run 2 failed
+  with "not found: value S3Job" and "Compilation Failed".
 - On a Connect client, `SparkSession.builder().remote(...)` in Spark 4.0.1 set an auth token and so switched to TLS
   against a plaintext local server. The probe uses the Connect client's own builder for the local run only
   (`SPARK_REMOTE` set); on Databricks it takes the runtime's session.
@@ -48,3 +51,16 @@ the functions from uploaded artifacts.
 | toJavaRDD | PASS | FAIL `UNSUPPORTED_CONNECT_FEATURE.RDD` |
 | accumulator | PASS | FAIL `UNSUPPORTED_CONNECT_FEATURE.SESSION_SPARK_CONTEXT` |
 | isolated-loader-on-driver | PASS | PASS |
+
+## Result on Databricks (2 Jan 2027, DBR 17.3 LTS, standard access mode, single node, Spark 4.0.0 Connect session)
+
+| Probe | m5d.large (8 GB), run 861461810784976 | m5d.xlarge (16 GB), run 22294122152983 |
+|---|---|---|
+| kettle-rows-in-mapPartitions | FAIL `SparkOutOfMemoryError: Not enough memory to start sandbox` | **PASS** `2,bravo,75 / 4,delta,99 / 5,echo,51` |
+| kettle-environment-on-executor | FAIL (the same) | FAIL `UDF_USER_CODE_ERROR.GENERIC` (cause not recorded; the probe now records the chain) |
+| metrics-through-observe | FAIL (the same) | **PASS** `rows_out=3` |
+| sparkContext / toJavaRDD / accumulator | refused `UNSUPPORTED_CONNECT_FEATURE` | refused `UNSUPPORTED_CONNECT_FEATURE` |
+| isolated-loader-on-driver | PASS (Kettle from the volume) | PASS |
+
+Standard mode runs Java functions in a sandbox that needs more memory than an 8 GB node has left. The jars must be on
+the Unity Catalog allowlist (one folder entry is enough), and the main class must be in a named package.
