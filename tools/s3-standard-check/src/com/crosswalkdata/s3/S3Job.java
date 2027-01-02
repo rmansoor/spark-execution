@@ -183,9 +183,19 @@ public class S3Job {
     try {
       RESULTS.put( name, "PASS " + check.call() );
     } catch ( Throwable t ) {
-      String msg = String.valueOf( t.getMessage() ).split( "\n" )[ 0 ];
-      RESULTS.put( name, "FAIL " + t.getClass().getName() + ": " + ( msg.length() > 300 ? msg.substring( 0, 300 ) : msg ) );
+      RESULTS.put( name, "FAIL " + causes( t ) );
     }
+  }
+
+  /** The whole cause chain, one "class: first line" per level, so a task error shows its root cause. */
+  static String causes( Throwable t ) {
+    StringBuilder b = new StringBuilder();
+    for ( Throwable c = t; c != null && b.length() < 2000; c = c.getCause() == c ? null : c.getCause() ) {
+      String msg = String.valueOf( c.getMessage() ).split( "\n" )[ 0 ];
+      b.append( b.length() == 0 ? "" : " <- caused by " ).append( c.getClass().getName() ).append( ": " )
+        .append( msg.length() > 300 ? msg.substring( 0, 300 ) : msg );
+    }
+    return b.toString();
   }
 
   static String json() {
