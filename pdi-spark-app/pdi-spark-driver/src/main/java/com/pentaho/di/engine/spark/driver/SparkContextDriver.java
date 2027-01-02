@@ -256,14 +256,15 @@ public class SparkContextDriver {
       LOG.atWarn().log( BaseMessages.getString( PKG, FLD_CLS_KETTLE_ENV ), e );
     }
 
+    // the engine leaves the Spark context running (it does not own it); stop it here, on both paths, if ours
+    stopSparkSession();
+
     if ( throwable != null ) {
       LOG.atError().log( BaseMessages.getString( PKG, SHUTDOWN_DUE_TO_EXCEPTION ) );
       throw new SparkShutdownException(
         BaseMessages.getString( PKG, SHUTDOWN_EXCEPTION_MSG, throwable.getMessage() ),
         throwable );
     }
-
-    stopSparkSession();
 
     LOG.atInfo().log( BaseMessages.getString( PKG, SHUTDOWN_CTX_DRV_COMPLETE ) );
   }
