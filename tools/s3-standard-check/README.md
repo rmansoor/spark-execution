@@ -33,6 +33,9 @@ the functions from uploaded artifacts.
 - `data-integration/classes` packed as a jar (`pdi-classes.jar`) with `kettle-password-encoder-plugins.xml` and
   `pdi-product.properties`. Without it, `KettleClientEnvironment.init()` fails with "Unable to find plugin with ID
   'Kettle'". PDI's `log4j2.xml` is left out so it can't replace the runtime's logging setup.
+- The main class must be in a named package (`com.crosswalkdata.s3.S3Job`). On standard access mode Databricks starts
+  a JAR task through its Scala kernel, which can't refer to a class in the default package: Databricks run 2 failed
+  with "not found: value S3Job" and "Compilation Failed".
 - On a Connect client, `SparkSession.builder().remote(...)` in Spark 4.0.1 set an auth token and so switched to TLS
   against a plaintext local server. The probe uses the Connect client's own builder for the local run only
   (`SPARK_REMOTE` set); on Databricks it takes the runtime's session.

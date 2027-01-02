@@ -18,7 +18,7 @@ build() {
   # only the plugin XML and product properties: PDI's log4j2.xml would replace the runtime's logging setup
   "$JAVA/jar" cf "$W/pdi-classes.jar" -C "$PDI_CLASSES" kettle-password-encoder-plugins.xml \
     -C "$PDI_CLASSES" pdi-product.properties
-  "$JAVA/javac" --release 17 -proc:none -d "$W/classes" -cp "$SPARK_HOME/jars/*:$(ls "$SPARK_HOME"/jars/connect-repl/spark-connect-client-jvm_*.jar):${KETTLE//,/:}" "$HERE/src/S3Job.java" || exit 1
+  "$JAVA/javac" --release 17 -proc:none -d "$W/classes" -cp "$SPARK_HOME/jars/*:$(ls "$SPARK_HOME"/jars/connect-repl/spark-connect-client-jvm_*.jar):${KETTLE//,/:}" "$HERE/src/com/crosswalkdata/s3/S3Job.java" || exit 1
   (cd "$W/classes" && "$JAVA/jar" cf "$W/s3.jar" .)
   cp "$HERE/../s2-local/s2-in.csv" "$W/in/"
   mkdir -p "$W/loader" && cp ${KETTLE//,/ } "$W/loader/"
@@ -37,7 +37,7 @@ case "${1:-}" in
       -Dspark.master="local-cluster[1,1,1024]" -Dspark.home="$SPARK_HOME" -Dspark.driver.host=127.0.0.1 \
       -Dspark.jars="$W/s3.jar,$KETTLE" -Dspark.ui.enabled=false \
       -Dspark.executor.extraJavaOptions="$OPENS -Dhelix.license.file=$LICENSE_FILE" \
-      S3Job "$W/in/s2-in.csv" "$W/out-classic" "$W/report-classic" "$W/loader" > "$W/classic.log" 2>&1
+      com.crosswalkdata.s3.S3Job "$W/in/s2-in.csv" "$W/out-classic" "$W/report-classic" "$W/loader" > "$W/classic.log" 2>&1
     echo "exit=$?"; grep -E "^(PASS|FAIL) " "$W/classic.log" ;;
   connect)
     build; rm -rf "$W/out-connect" "$W/report-connect"
@@ -49,7 +49,7 @@ case "${1:-}" in
     SPARK_REMOTE="sc://127.0.0.1:15002/;use_ssl=false" "$JAVA/java" $OPENS -Dhelix.license.file="$LICENSE_FILE" \
       -cp "$W/s3.jar:$CLIENT:$SPARK_HOME/jars/*:${KETTLE//,/:}" \
       \
-      S3Job "$W/in/s2-in.csv" "$W/out-connect" "$W/report-connect" "$W/loader" "$W/s3.jar,$KETTLE" > "$W/connect.log" 2>&1
+      com.crosswalkdata.s3.S3Job "$W/in/s2-in.csv" "$W/out-connect" "$W/report-connect" "$W/loader" "$W/s3.jar,$KETTLE" > "$W/connect.log" 2>&1
     echo "exit=$?"; grep -E "^(PASS|FAIL) " "$W/connect.log"
     SPARK_LOCAL_IP=127.0.0.1 "$SPARK_HOME/sbin/stop-connect-server.sh" >/dev/null 2>&1 ;;
   *) echo "usage: $0 build|classic|connect" >&2; exit 2 ;;

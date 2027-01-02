@@ -21,6 +21,8 @@
  *  *
  *  */
 
+package com.crosswalkdata.s3;
+
 import org.apache.spark.api.java.function.MapPartitionsFunction;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Encoders;
@@ -48,6 +50,9 @@ import static org.apache.spark.sql.functions.lit;
  * S3 (CWDI-263): can Kettle code run inside Dataset.mapPartitions on Databricks standard access mode, and what of
  * today's engine (SparkContext, RDD, accumulators) is refused there? Every probe catches its own error, so one run
  * answers all of them. Lines "PASS name: ..." / "FAIL name: ..." go to stdout; the same as JSON to args[2] if set.
+ * <p>
+ * In a named package: on standard access mode Databricks starts a JAR task through its Scala kernel, which cannot
+ * refer to a class in the default package ("not found: value S3Job").
  * <p>
  * args: input CSV (id,name,amount), output folder, [report folder], [folder of jars for the isolated-loader probe],
  * [jars to upload as artifacts, for a Spark Connect client, separated by ',']
