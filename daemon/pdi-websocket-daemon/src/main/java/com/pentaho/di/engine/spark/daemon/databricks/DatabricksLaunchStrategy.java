@@ -59,8 +59,12 @@ public class DatabricksLaunchStrategy implements SparkLaunchStrategy {
   static final String LICENSE_ENV = "HELIX_LICENSE";
   /** Where the staged init script unpacks the bundle on each node. */
   static final String PDI_DIR = "/databricks/pdi";
-  static final String CLASS_PATH = PDI_DIR + "/data-integration/lib/*:" + PDI_DIR
-    + "/data-integration/plugins/spark-execution-plugin/*";
+  /**
+   * The job's main class when the bundle is staged. Databricks starts the driver with the runtime's class path
+   * (/databricks/jars) and does not apply spark.driver.extraClassPath to it, so this class opens PDI's lib and plugin
+   * folders in a class loader of their own and runs the configured main class (sparkAppClass) in it.
+   */
+  static final String ISOLATED_MAIN = "com.crosswalkdata.di.engine.spark.driver.IsolatedDriverMain";
   /** The driver's and executors' JVM options for the unpacked folder; Kettle needs these packages open on Java 17. */
   static final String JAVA_OPTIONS = "-DarchiveDirNameExecutor=" + PDI_DIR + "/pdi-spark-executor -DKETTLE_HOME=/tmp"
     + java.util.stream.Stream.of( "java.lang", "java.util", "java.lang.reflect", "java.net", "java.io", "java.nio",
@@ -122,18 +126,18 @@ public class DatabricksLaunchStrategy implements SparkLaunchStrategy {
     Map<String, String> sparkConf = new LinkedHashMap<>();
     List<String> libraries = new ArrayList<>();
     List<String> initScripts = new ArrayList<>();
+    String mainClass = config.getSparkAppClass();
     if ( bundles != null ) {
       ArtifactStager.StagedBundle staged = bundles.get();
       libraries.add( staged.getDriverJar() );
       initScripts.add( staged.getInitScript() );
-      sparkConf.put( "spark.driver.extraClassPath", CLASS_PATH );
-      sparkConf.put( "spark.executor.extraClassPath", CLASS_PATH );
-      sparkConf.put( "spark.driver.extraJavaOptions", JAVA_OPTIONS );
+      sparkConf.put( "spark.driver.extraJavaOptions", "-Dpdi.isolated.main=" + mainClass + " " + JAVA_OPTIONS );
       sparkConf.put( "spark.executor.extraJavaOptions", JAVA_OPTIONS );
       env.put( "KETTLE_HOME", "/tmp" );
+      mainClass = ISOLATED_MAIN;
     }
     libraries.addAll( settings.getLibraries() );
-    return DatabricksSubmitRequest.build( settings, name + " (" + requestId + ")", config.getSparkAppClass(),
+    return DatabricksSubmitRequest.build( settings, name + " (" + requestId + ")", mainClass,
       SparkLauncherStrategy.driverArguments( config, requestId ), sparkConf, env, requestId, libraries, initScripts );
   }
 }
