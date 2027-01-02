@@ -48,6 +48,7 @@ public final class DriverLogCopier implements AutoCloseable {
   private final Path source;
   private final Path destination;
   private final ScheduledExecutorService scheduler;
+  private volatile boolean failureReported;
 
   DriverLogCopier( Path source, Path destination, long periodSeconds ) {
     this.source = source;
@@ -66,6 +67,7 @@ public final class DriverLogCopier implements AutoCloseable {
       return null;
     }
     DriverLogCopier copier = new DriverLogCopier( DATABRICKS_LOGS, Path.of( destination.trim() ), 30 );
+    System.err.println( "PDI driver: copying " + DATABRICKS_LOGS + " to " + destination.trim() + " every 30 s" );
     Runtime.getRuntime().addShutdownHook( new Thread( copier::close, "pdi-driver-log-copier-last" ) );
     return copier;
   }
@@ -76,6 +78,7 @@ public final class DriverLogCopier implements AutoCloseable {
     try {
       Files.createDirectories( destination );
     } catch ( IOException e ) {
+      reportOnce( e );
       return 0;
     }
     for ( String name : FILES ) {
@@ -85,11 +88,19 @@ public final class DriverLogCopier implements AutoCloseable {
           Files.copy( from, destination.resolve( name ), StandardCopyOption.REPLACE_EXISTING );
           copied++;
         } catch ( IOException e ) {
-          // tried again at the next tick
+          reportOnce( e );   // tried again at the next tick
         }
       }
     }
     return copied;
+  }
+
+  /** The first failure goes to stderr (in the run's output), so a copy that never works can be diagnosed. */
+  private void reportOnce( IOException e ) {
+    if ( !failureReported ) {
+      failureReported = true;
+      System.err.println( "PDI driver: copying the logs from " + source + " to " + destination + " failed: " + e );
+    }
   }
 
   @Override public void close() {

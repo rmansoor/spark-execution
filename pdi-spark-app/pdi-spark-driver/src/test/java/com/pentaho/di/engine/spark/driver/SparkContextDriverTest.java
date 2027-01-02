@@ -86,4 +86,19 @@ public class SparkContextDriverTest {
     sparkContextDriver.finishedExecutingRequest( REQUEST_ID );
     assertNull( sparkContextDriver.getRequestHandler( REQUEST_ID ) );
   }
+
+  @Test
+  public void theDriverStopsOnlyASparkSessionItCreated() {
+    org.apache.spark.sql.SparkSession mine = org.mockito.Mockito.mock( org.apache.spark.sql.SparkSession.class );
+    SparkContextDriver driver = org.mockito.Mockito.mock( SparkContextDriver.class,
+      org.mockito.Mockito.CALLS_REAL_METHODS );
+    driver.useSparkSession( mine, true );
+    driver.stopSparkSession();
+    org.mockito.Mockito.verify( mine ).stop();
+
+    org.apache.spark.sql.SparkSession runtimes = org.mockito.Mockito.mock( org.apache.spark.sql.SparkSession.class );
+    driver.useSparkSession( runtimes, false );
+    driver.stopSparkSession();
+    org.mockito.Mockito.verify( runtimes, org.mockito.Mockito.never() ).stop();
+  }
 }
