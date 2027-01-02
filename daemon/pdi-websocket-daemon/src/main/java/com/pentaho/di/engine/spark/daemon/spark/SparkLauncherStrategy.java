@@ -447,6 +447,14 @@ public class SparkLauncherStrategy implements SparkLaunchStrategy {
     if ( StringUtils.isNotBlank( config.getLicenseActivation() ) ) {
       configMap.put( SparkConfigGenerator.LICENSE_ENV, config.getLicenseActivation().trim() );
     }
+    // S2: the callback token and CA reach a client-mode driver; cluster drivers get them through spark properties
+    String token = com.crosswalkdata.di.engine.spark.daemon.DriverToken.expected( config.getDriverTokenSecretRef() );
+    if ( token != null ) {
+      configMap.put( com.crosswalkdata.di.engine.spark.daemon.DriverToken.ENV, token );
+    }
+    if ( StringUtils.isNotBlank( config.getDriverCa() ) ) {
+      configMap.put( com.crosswalkdata.di.engine.spark.daemon.DriverToken.CA_ENV, config.getDriverCa().trim() );
+    }
     return configMap;
   }
   /**

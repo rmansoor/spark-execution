@@ -73,9 +73,19 @@ public final class DatabricksSubmitRequest {
       cluster.put( "policy_id", settings.getPolicyId() );
     }
     ObjectNode conf = cluster.putObject( "spark_conf" );
+    if ( settings.getWorkers() == 0 ) {
+      // a single-node cluster: without these Databricks starts a driver with no executors, where no task can run
+      conf.put( "spark.databricks.cluster.profile", "singleNode" );
+      conf.put( "spark.master", "local[*,4]" );
+      cluster.putObject( "custom_tags" ).put( "ResourceClass", "SingleNode" );
+    }
     sparkConf.forEach( conf::put );
     ObjectNode env = cluster.putObject( "spark_env_vars" );
     envVars.forEach( env::put );
+    if ( settings.getClusterLogVolume() != null ) {
+      cluster.putObject( "cluster_log_conf" ).putObject( "volumes" ).put( "destination",
+        settings.getClusterLogVolume() );
+    }
     if ( !initScripts.isEmpty() ) {
       ArrayNode scripts = cluster.putArray( "init_scripts" );
       initScripts.forEach( script -> scripts.addObject().putObject( "volumes" ).put( "destination", script ) );

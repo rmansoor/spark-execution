@@ -77,6 +77,17 @@ public class ApplicationProperties {
   @Value( "${licenseActivation:#{null}}" )
   private String licenseActivation;
 
+  /**
+   * Where the token a Spark driver must show when it connects back is stored ({@code env:NAME} or {@code file:/path};
+   * S2). Unset: no token is required, as before. Never the value itself.
+   */
+  @Value( "${daemon.driver.token.secretRef:#{null}}" )
+  private String driverTokenSecretRef;
+
+  /** The PEM file of the CA a driver trusts for a wss callback (passed to drivers the daemon starts); optional. */
+  @Value( "${daemon.driver.ca:#{null}}" )
+  private String driverCa;
+
   @Value( "${sparkApp}" )
   private String sparkApp;
 
@@ -301,6 +312,14 @@ public class ApplicationProperties {
 
   public String getLicenseActivation() {
     return licenseActivation;
+  }
+
+  public String getDriverTokenSecretRef() {
+    return driverTokenSecretRef;
+  }
+
+  public String getDriverCa() {
+    return driverCa;
   }
 
   public String getHadoopUser() {

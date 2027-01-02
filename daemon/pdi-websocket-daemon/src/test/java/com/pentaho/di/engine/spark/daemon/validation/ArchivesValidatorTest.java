@@ -147,6 +147,19 @@ public class ArchivesValidatorTest {
   }
 
   @Test
+  public void testIsValid_WithDatabricks_ArchivesNotRequired() {
+    // S2: the staged init script unpacks the assemblies on every node of the job cluster
+    for ( String mode : new String[] { "client", "cluster" } ) {
+      setSparkMaster( "databricks" );
+      setSparkDeployMode( mode );
+      setSparkArchives( null );
+      setArchiveDirNameExecutor( null );
+
+      assertTrue( mode, ArchivesValidator.isValid( applicationProperties, constraintValidatorContext, messageLoader ) );
+    }
+  }
+
+  @Test
   public void testIsValid_WithKubernetesMasterWithoutImageSparkApp_StillNeedsArchives() {
     setSparkMaster( "k8s://https://127.0.0.1:6443" );
     setSparkDeployMode( "client" );

@@ -48,6 +48,12 @@ import java.util.stream.Collectors;
  * databricks.launch.stage.driverJar=/opt/pdi-spark/pdi-spark-driver.jar
  * databricks.launch.stage.partMegabytes=50          # optional
  * databricks.launch.stage.keepDays=7                # optional: older bundle folders are removed
+ *
+ * # optional (S2): the driver's callback token, as a secret-scope reference (never the value), and the CA it trusts
+ * databricks.launch.driverTokenSecret={{secrets/pdi/daemon-token}}
+ * databricks.launch.driverCa=/Volumes/main/pdi/artifacts/daemon-ca.pem
+ * # optional: the job cluster delivers its driver and executor logs to this volume folder
+ * databricks.launch.clusterLogVolume=/Volumes/main/pdi/artifacts/logs
  * </pre>
  * With staging, each run's cluster gets the staged init script (it unpacks the bundle in /databricks/pdi on every
  * node), the staged driver jar as its first library, and the class path and JVM options for that folder.
@@ -63,6 +69,9 @@ public final class DatabricksLaunchSettings {
   private final int workers;
   private final List<String> libraries;
   private final String policyId;
+  private String driverTokenSecret;
+  private String driverCa;
+  private String clusterLogVolume;
   private final int timeoutSeconds;
   private final Staging staging;
 
@@ -139,9 +148,53 @@ public final class DatabricksLaunchSettings {
       }
     }
     String policyId = property.apply( PREFIX + "policyId" );
-    return new DatabricksLaunchSettings( profile, sparkVersion, nodeType, workers, libraries,
-      policyId == null || policyId.isBlank() ? null : policyId.trim(), number( property, "timeoutSeconds", 7200, 0,
-        172_800 ), staging );
+    DatabricksLaunchSettings settings = new DatabricksLaunchSettings( profile, sparkVersion, nodeType, workers,
+      libraries, policyId == null || policyId.isBlank() ? null : policyId.trim(),
+      number( property, "timeoutSeconds", 7200, 0, 172_800 ), staging );
+    String token = property.apply( PREFIX + "driverTokenSecret" );
+    if ( token != null && !token.isBlank() ) {
+      if ( !SECRET_SCOPE_REFERENCE.matcher( token.trim() ).matches() ) {
+        // the value is not repeated: it may be a pasted token
+        throw new IllegalArgumentException( PREFIX + "driverTokenSecret must be a secret-scope reference "
+          + "{{secrets/<scope>/<key>}}, never the token itself" );
+      }
+      settings.driverTokenSecret = token.trim();
+    }
+    String ca = property.apply( PREFIX + "driverCa" );
+    if ( ca != null && !ca.isBlank() ) {
+      if ( !ca.trim().startsWith( "/Volumes/" ) ) {
+        throw new IllegalArgumentException( PREFIX + "driverCa: " + ca.trim() + " is not a file in a Unity Catalog "
+          + "volume (/Volumes/...)" );
+      }
+      settings.driverCa = ca.trim();
+    }
+    String logs = property.apply( PREFIX + "clusterLogVolume" );
+    if ( logs != null && !logs.isBlank() ) {
+      if ( !logs.trim().startsWith( "/Volumes/" ) ) {
+        throw new IllegalArgumentException( PREFIX + "clusterLogVolume: " + logs.trim() + " is not a Unity Catalog "
+          + "volume folder (/Volumes/...)" );
+      }
+      settings.clusterLogVolume = logs.trim();
+    }
+    return settings;
+  }
+
+  /** The volume folder the job cluster delivers its logs to, or null. */
+  public String getClusterLogVolume() {
+    return clusterLogVolume;
+  }
+
+  private static final java.util.regex.Pattern SECRET_SCOPE_REFERENCE =
+    java.util.regex.Pattern.compile( "\\{\\{secrets/[^/{}\\s]+/[^/{}\\s]+\\}\\}" );
+
+  /** The driver's callback token as a secret-scope reference ({{secrets/scope/key}}), or null. */
+  public String getDriverTokenSecret() {
+    return driverTokenSecret;
+  }
+
+  /** The volume path of the CA's PEM file the driver trusts for a wss callback, or null. */
+  public String getDriverCa() {
+    return driverCa;
   }
 
   /** The stage.* settings, or null when none is set; volume, bundle and driverJar go together. */

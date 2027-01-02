@@ -1256,6 +1256,25 @@ public class SparkConfigGeneratorTest {
   }
 
   @Test
+  public void theCallbackTokenReachesClusterDriversButNotTheConfigSetterMap() throws Exception {
+    java.io.File token = java.io.File.createTempFile( "driver-token", ".txt" );
+    token.deleteOnExit();
+    java.nio.file.Files.writeString( token.toPath(), "TOKEN-VALUE" );
+    given( applicationProperties.getDriverTokenSecretRef() ).willReturn( "file:" + token );
+    given( applicationProperties.getDriverCa() ).willReturn( "/etc/pdi/daemon-ca.pem" );
+    sparkConfigGenerator.createSparkDefaults( requestId, kettleConf, dummyJars, pdiParametersProperties,
+      pdiEnvironmentProperties );
+    Properties properties = readDefaults();
+    for ( String prefix : new String[] { "spark.yarn.appMasterEnv.", "spark.kubernetes.driverEnv." } ) {
+      assertEquals( "TOKEN-VALUE", properties.getProperty( prefix + "PDI_DAEMON_TOKEN" ) );
+      assertEquals( "/etc/pdi/daemon-ca.pem", properties.getProperty( prefix + "PDI_DAEMON_CA" ) );
+    }
+    assertNull( "executors don't connect back", properties.getProperty( "spark.executorEnv.PDI_DAEMON_TOKEN" ) );
+    sessionTracker.getRequestData( requestId ).getConfigSetterMap().values()
+      .forEach( setter -> assertFalse( setter.getValue().contains( "TOKEN-VALUE" ) ) );
+  }
+
+  @Test
   public void theConfigFileIsOwnerOnlyWhenTheFileSystemSupportsIt() throws Exception {
     given( applicationProperties.getLicenseActivation() ).willReturn( "ACTIVATION-VALUE" );
     sparkConfigGenerator.createSparkDefaults( requestId, kettleConf, dummyJars, pdiParametersProperties,

@@ -298,6 +298,10 @@ public class RequestServerEndpoint {
 
   @OnMessage
   public void onMessage( Message message, Session session ) throws ConnectException {
+    if ( isDriverMessage( message ) && !driverMayConnect( session ) ) {
+      refuseDriver( session );
+      return;
+    }
     if ( message instanceof MetricsEvent || message instanceof LogEvent || message instanceof StatusEvent
       || message instanceof ErrorEvent ) {
       handlePDIEvent( (PDIEvent) message, session );
@@ -309,6 +313,30 @@ public class RequestServerEndpoint {
       handleStopMessage( (StopMessage) message, session );
     } else if ( message instanceof DriverSessionClosed ) {
       handleDriverSessionClosed( (DriverSessionClosed) message, session );
+    }
+  }
+
+  /** Messages only a Spark driver sends: fetching its request, its events, its session closed. */
+  static boolean isDriverMessage( Message message ) {
+    return message instanceof PDIEvent || message instanceof ExecutionFetchRequest
+      || message instanceof DriverSessionClosed;
+  }
+
+  /** Without a daemon token anyone may; with one, only a connection that showed it at the handshake (S2). */
+  boolean driverMayConnect( Session session ) {
+    if ( com.crosswalkdata.di.engine.spark.daemon.DriverToken.expected( config.getDriverTokenSecretRef() ) == null ) {
+      return true;
+    }
+    return Boolean.TRUE.equals(
+      session.getUserProperties().get( com.crosswalkdata.di.engine.spark.daemon.DriverToken.AUTHENTICATED ) );
+  }
+
+  private static void refuseDriver( Session session ) {
+    LOG.atWarn().log( "Refused driver messages on session {}: no valid driver token", session.getId() );
+    try {
+      session.close( new CloseReason( CloseReason.CloseCodes.VIOLATED_POLICY, "driver token required" ) );
+    } catch ( IOException e ) {
+      LOG.atDebug().log( "Closing refused session {} failed: {}", session.getId(), e.getMessage() );
     }
   }
 

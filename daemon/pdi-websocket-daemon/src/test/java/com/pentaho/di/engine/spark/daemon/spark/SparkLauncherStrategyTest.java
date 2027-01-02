@@ -347,6 +347,24 @@ public class SparkLauncherStrategyTest {
   }
 
   @Test
+  public void testMapConfigToEnvironment_GivesAClientModeDriverTheCallbackTokenAndCa() throws Exception {
+    java.io.File token = java.io.File.createTempFile( "driver-token", ".txt" );
+    token.deleteOnExit();
+    Files.writeString( token.toPath(), "the-token\n" );
+    given( applicationProperties.getDriverTokenSecretRef() ).willReturn( "file:" + token );
+    given( applicationProperties.getDriverCa() ).willReturn( " /etc/pdi/daemon-ca.pem " );
+    FileSystem fs = Jimfs.newFileSystem( Configuration.unix() );
+    Path confDir = fs.getPath( "/tmp/spark-conf" );
+    Files.createDirectories( confDir );
+
+    Map<String, String> envMap = launchStrategy.mapConfigToEnvironment( confDir );
+
+    assertEquals( "the-token", envMap.get( "PDI_DAEMON_TOKEN" ) );
+    assertEquals( "/etc/pdi/daemon-ca.pem", envMap.get( "PDI_DAEMON_CA" ) );
+    fs.close();
+  }
+
+  @Test
   public void testMapConfigToEnvironment_WithNullValues() throws Exception {
     // Test that mapConfigToEnvironment handles null values
     given( applicationProperties.getSparkHome() ).willReturn( null );
